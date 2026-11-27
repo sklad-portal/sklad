@@ -1089,13 +1089,16 @@
         const img2d = c2d.toDataURL('image/png');
         Object.assign(cam2d, savedCam);
 
+        if (!tRenderer) initThreeJS();
         draw3D();
+        tRenderer.render(tScene, tCamera);
         const img3d = tRenderer.domElement.toDataURL('image/png');
 
-        if (prevView === '2d') { c2d.style.display = 'block'; tRenderer.domElement.style.display = 'none'; draw2D(); }
-        else { c2d.style.display = 'none'; tRenderer.domElement.style.display = 'block'; draw3D(); }
+        if (prevView === '2d') { c2d.style.display = 'block'; view3dEl.style.display = 'none'; draw2D(); }
+        else { c2d.style.display = 'none'; view3dEl.style.display = 'block'; draw3D(); }
 
         const { whTitle, whLength, whWidth, p, active, rooms, pillars, gates, effPct, density, effPctAst, densityAst, totalBudget, installCost, installMode, installVal } = lastState;
+
         const safeTitle = whTitle.replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const rackH = (p.levels * p.levelHeight).toFixed(2);
         const rowStats = {};
@@ -2003,17 +2006,23 @@
         return ((rowIdx * 73 + bayNum * 37 + lvl * 19 + slot * 13) % 100) < fillRate;
     }
 
-    function makeFloorLabel3D(text, bgColor, borderColor, textColor, scaleFactor = 1) {
+    function makeFloorLabel3D(text, bgColor, borderColor, textColor, scaleFactor = 1, isSprite = false) {
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
         canvas.width = 256; canvas.height = 64;
-        if (bgColor) { ctx.fillStyle = bgColor; ctx.fillRect(4, 8, 248, 48); }
-        if (borderColor) { ctx.strokeStyle = borderColor; ctx.lineWidth = 4; ctx.strokeRect(4, 8, 248, 48); }
+        if (bgColor) { ctx.fillStyle = bgColor; ctx.fillRect(4, 6, 248, 52); }
+        if (borderColor) { ctx.strokeStyle = borderColor; ctx.lineWidth = 5; ctx.strokeRect(4, 6, 248, 52); }
         ctx.fillStyle = textColor;
-        ctx.font = 'bold 28px system-ui, sans-serif';
+        ctx.font = 'bold 30px system-ui, sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(text, 128, 33);
         const tex = new THREE.CanvasTexture(canvas);
+        if (isSprite) {
+            const spMat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+            const sprite = new THREE.Sprite(spMat);
+            sprite.scale.set(2.4 * scaleFactor, 0.6 * scaleFactor, 1);
+            return sprite;
+        }
         const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.6 * scaleFactor, 0.65 * scaleFactor), mat);
         mesh.rotation.x = -Math.PI / 2;
@@ -2022,17 +2031,18 @@
 
     function addDimLine3D(group, x1, z1, x2, z2, meters, colorHex, bgCss, borderCss, textCss) {
         if (meters <= 0.01) return;
-        const geom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1, 0.03, z1), new THREE.Vector3(x2, 0.03, z2)]);
+        const geom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1, 0.05, z1), new THREE.Vector3(x2, 0.05, z2)]);
         group.add(new THREE.Line(geom, new THREE.LineBasicMaterial({ color: colorHex })));
-        const dotGeom = new THREE.CylinderGeometry(0.08, 0.08, 0.02, 12);
+        const dotGeom = new THREE.CylinderGeometry(0.11, 0.11, 0.04, 12);
         const dotMat = new THREE.MeshBasicMaterial({ color: colorHex });
-        const d1 = new THREE.Mesh(dotGeom, dotMat); d1.position.set(x1, 0.03, z1);
-        const d2 = new THREE.Mesh(dotGeom, dotMat); d2.position.set(x2, 0.03, z2);
+        const d1 = new THREE.Mesh(dotGeom, dotMat); d1.position.set(x1, 0.05, z1);
+        const d2 = new THREE.Mesh(dotGeom, dotMat); d2.position.set(x2, 0.05, z2);
         group.add(d1, d2);
-        const badge = makeFloorLabel3D(`${Number(meters.toFixed(2))} м`, bgCss, borderCss, textCss, 0.85);
-        badge.position.set((x1 + x2) / 2, 0.04, (z1 + z2) / 2);
+        const badge = makeFloorLabel3D(`${Number(meters.toFixed(2))} м`, bgCss, borderCss, textCss, 0.9, true);
+        badge.position.set((x1 + x2) / 2, 0.45, (z1 + z2) / 2);
         group.add(badge);
     }
+
     function draw3D() {
         if (!lastState) return;
         if (!tRenderer) initThreeJS();
@@ -2062,7 +2072,7 @@
             const rMesh = new THREE.Mesh(new THREE.PlaneGeometry(rm.w, rm.h), new THREE.MeshStandardMaterial({ color: rm.color, roughness: 0.8 }));
             rMesh.rotation.x = -Math.PI / 2; rMesh.position.set(rm.x - cx + rm.w / 2, 0.015, rm.y - cz + rm.h / 2); rMesh.receiveShadow = true;
             tWorldGroup.add(rMesh);
-            const lbl = makeFloorLabel3D(rm.name, null, null, '#0f172a', 1.1);
+            const lbl = makeFloorLabel3D(rm.name, null, null, '#0f172a', 1.1, false);
             lbl.position.set(rm.x - cx + rm.w / 2, 0.025, rm.y - cz + rm.h / 2);
             tWorldGroup.add(lbl);
         });
@@ -2129,8 +2139,9 @@
         addInstanced(postsList, new THREE.BoxGeometry(postW, totalH, postW), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.4, roughness: 0.4 }), (d) => d.scale.set(1, 1, 1));
         addInstanced(beamsHList, new THREE.BoxGeometry(1, beamH, postW), new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.3, roughness: 0.4 }), (d, it) => d.scale.set(it.w, 1, 1));
         addInstanced(beamsVList, new THREE.BoxGeometry(postW, beamH, 1), new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.3, roughness: 0.4 }), (d, it) => d.scale.set(1, 1, it.d));
-        addInstanced(palsList, new THREE.BoxGeometry(1, palH, 1), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85 }), (d, it) => d.scale.set(it.w, 1, it.d));
-        addInstanced(cargosList, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 }), (d, it) => d.scale.set(it.w, it.h, it.d));
+        addInstanced(palsList, new THREE.BoxGeometry(1, palH, 1), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 }), (d, it) => d.scale.set(it.w, 1, it.d));
+        /* Цвет товара на паллетах: 0xd4a373 (гофрокартон). Можешь заменить на любой HEX-код (например, 0x38bdf8 — голубой, 0xfacc15 — жёлтый) */
+        addInstanced(cargosList, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.65 }), (d, it) => d.scale.set(it.w, it.h, it.d));
 
         if (p.showWalls3d) {
             const wh = p.wallHeight;
@@ -2161,6 +2172,24 @@
             addDimLine3D(tWorldGroup, topR.x + topR.w / 2 - cx, -cz, topR.x + topR.w / 2 - cx, topR.y - cz, topR.y, 0x0284c7, '#ffffff', '#7dd3fc', '#0369a1');
             addDimLine3D(tWorldGroup, botR.x + botR.w / 2 - cx, botR.y + botR.h - cz, botR.x + botR.w / 2 - cx, cz, whWidth - (botR.y + botR.h), 0x0284c7, '#ffffff', '#7dd3fc', '#0369a1');
 
+            rooms.forEach(rm => {
+                let best = null;
+                racks.forEach(r => {
+                    const dx = Math.max(0, rm.x - (r.x + r.w), r.x - (rm.x + rm.w));
+                    const dy = Math.max(0, rm.y - (r.y + r.h), r.y - (rm.y + rm.h));
+                    const dist = Math.hypot(dx, dy);
+                    let rx, sx, ry, sy;
+                    if (rm.x + rm.w <= r.x) { rx = rm.x + rm.w; sx = r.x; }
+                    else if (r.x + r.w <= rm.x) { rx = rm.x; sx = r.x + r.w; }
+                    else { rx = sx = (Math.max(rm.x, r.x) + Math.min(rm.x + rm.w, r.x + r.w)) / 2; }
+                    if (rm.y + rm.h <= r.y) { ry = rm.y + rm.h; sy = r.y; }
+                    else if (r.y + r.h <= rm.y) { ry = rm.y; sy = r.y + r.h; }
+                    else { ry = sy = (Math.max(rm.y, r.y) + Math.min(rm.y + rm.h, r.y + r.h)) / 2; }
+                    if (!best || dist < best.dist) best = { dist, rx, ry, sx, sy };
+                });
+                if (best) addDimLine3D(tWorldGroup, best.rx - cx, best.ry - cz, best.sx - cx, best.sy - cz, best.dist, 0x16a34a, '#ffffff', '#86efac', '#15803d');
+            });
+
             const groups = {};
             racks.forEach(r => {
                 if (!groups[r.rowKey]) groups[r.rowKey] = { rotated: r.rotated, minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h };
@@ -2168,7 +2197,7 @@
             });
             const list = Object.values(groups);
             if (list.length >= 2) {
-                const isVert = list.rotated;
+                const isVert = list[0].rotated;
                 list.sort((a, b) => isVert ? (a.minX - b.minX) : (a.minY - b.minY));
                 for (let i = 0; i < list.length - 1; i++) {
                     const cur = list[i], nxt = list[i + 1], gap = isVert ? (nxt.minX - cur.maxX) : (nxt.minY - cur.maxY);
