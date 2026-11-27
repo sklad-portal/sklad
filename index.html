@@ -2157,7 +2157,7 @@
 
         const racks = active.racks;
         if (p.showRowGaps && racks.length > 0) {
-            let leftR = racks, rightR = racks[0], topR = racks[0], botR = racks[0];
+            let leftR = racks[0], rightR = racks[0], topR = racks[0], botR = racks[0];
             racks.forEach(r => {
                 if (r.x < leftR.x) leftR = r;
                 if (r.x + r.w > rightR.x + rightR.w) rightR = r;
