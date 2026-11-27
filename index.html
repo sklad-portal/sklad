@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Портал складской логистики и проектирования</title>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --primary: #2563eb;
+            --green-bg: #dcfce7;
+            --green-text: #15803d;
+            --lock-bg: #fef3c7;
+            --lock-text: #92400e;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 32px 24px; }
+        .container { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px; }
+
+        .topbar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+        .topbar h1 { font-size: 20px; font-weight: 800; color: var(--text); }
+        .topbar span { font-size: 12px; color: var(--muted); }
+
+        .sec-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #334155; margin-bottom: 14px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+
+        .grid-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+        .grid-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+
+        .card {
+            background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+            padding: 18px 20px; cursor: pointer; transition: all 0.18s ease;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03); position: relative;
+        }
+        .card:hover { transform: translateY(-2px); border-color: #cbd5e1; box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07); }
+
+        .folder-card { display: flex; align-items: center; gap: 16px; }
+        .icon-box {
+            width: 52px; height: 52px; border-radius: 12px; background: #f8fafc;
+            border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
+            font-size: 26px; flex-shrink: 0; position: relative;
+        }
+        .mini-lock {
+            position: absolute; bottom: -4px; right: -4px; background: #fff;
+            border: 1px solid var(--border); border-radius: 50%; width: 20px; height: 20px;
+            font-size: 11px; display: flex; align-items: center; justify-content: center;
+        }
+        .card-info { flex: 1; min-width: 0; }
+        .card-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 3px; }
+        .card-sub { font-size: 12px; color: var(--muted); }
+
+        .badge-lock {
+            display: inline-flex; align-items: center; gap: 4px; margin-top: 8px;
+            background: var(--lock-bg); color: var(--lock-text); font-size: 11px;
+            font-weight: 700; padding: 3px 9px; border-radius: 6px;
+        }
+        .badge-ok {
+            display: inline-flex; align-items: center; gap: 6px; margin-top: 14px;
+            background: var(--green-bg); color: var(--green-text); font-size: 11px;
+            font-weight: 800; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.02em;
+        }
+        .badge-ok::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #16a34a; }
+
+        .tool-card { display: flex; flex-direction: column; align-items: flex-start; }
+        .tool-card .icon-box { margin-bottom: 14px; }
+        .tool-desc { font-size: 13px; color: var(--muted); line-height: 1.45; margin-top: 4px; }
+
+        .modal-bg {
+            display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px); z-index: 100; align-items: center; justify-content: center; padding: 16px;
+        }
+        .modal-box {
+            background: #fff; border-radius: 14px; width: 100%; max-width: 460px;
+            padding: 22px 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+            display: flex; flex-direction: column; gap: 14px;
+        }
+        .modal-head { display: flex; justify-content: space-between; align-items: center; }
+        .modal-head h3 { font-size: 16px; font-weight: 700; }
+        .close-btn { background: none; border: none; font-size: 18px; cursor: pointer; color: var(--muted); }
+        .file-list { display: flex; flex-direction: column; gap: 8px; }
+        .file-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+            text-decoration: none; color: var(--text); font-size: 13px; font-weight: 600;
+            transition: 0.15s;
+        }
+        .file-row:hover { background: #f8fafc; border-color: var(--primary); color: var(--primary); }
+        input[type="password"] {
+            width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px;
+        }
+        .btn-primary {
+            background: var(--primary); color: #fff; border: none; padding: 9px 14px;
+            border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+        }
+        .err-txt { color: #dc2626; font-size: 12px; font-weight: 600; min-height: 16px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="topbar">
+        <div>
+            <h1>Портал складской логистики и проектирования</h1>
+            <span>Единая среда расчётов, чертежей и 3D-моделирования</span>
+        </div>
+        <span id="portalDate"></span>
+    </div>
+
+    <!-- СЕКЦИЯ 1: ПАПКИ -->
+    <section>
+        <div class="sec-title"><span class="dot"></span> ПАПКИ ( 2 )</div>
+        <div class="grid-folders">
+            <div class="card folder-card" onclick="openFolder('rrc')">
+                <div class="icon-box">📐</div>
+                <div class="card-info">
+                    <div class="card-title">РРЦ / ДРЦ</div>
+                    <div class="card-sub">Типовые проекты распределительных центров</div>
+                </div>
+            </div>
+
+            <div class="card folder-card" onclick="openFolder('branches')">
+                <div class="icon-box">🏭<span class="mini-lock">🔒</span></div>
+                <div class="card-info">
+                    <div class="card-title">Филиалы</div>
+                    <div class="card-sub">состав скрыт</div>
+                    <div class="badge-lock">🔒 по паролю</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- СЕКЦИЯ 2: ИНСТРУМЕНТЫ И ОТЧЁТЫ -->
+    <section>
+        <div class="sec-title"><span class="dot"></span> ИНСТРУМЕНТЫ И ОТЧЁТЫ ( 2 )</div>
+        <div class="grid-tools">
+            <div class="card tool-card" onclick="location.href='planner.html'">
+                <div class="icon-box">🗄️</div>
+                <div class="card-title">2D / 3D Планировщик склада PRO</div>
+                <div class="tool-desc">Расстановка фронтальных стеллажей, учёт колонн, доковых ворот, проходов Ast, расчёт сметы и 3D-визуализация (Three.js).</div>
+                <div class="badge-ok">РАБОТАЕТ • 2D / 3D ENGINE</div>
+            </div>
+
+            <div class="card tool-card" onclick="location.href='pallets.html'">
+                <div class="icon-box">📦</div>
+                <div class="card-title">Калькулятор укладки паллет</div>
+                <div class="tool-desc">Укладка коробок на EUR / FIN паллеты в 3D, подбор фуры или газели, расчёт веса и экспорт отчёта в Excel (CSV).</div>
+                <div class="badge-ok">РАБОТАЕТ • EUR / FIN / ФУРА</div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО ПАПКИ / ПАРОЛЯ -->
+<div class="modal-bg" id="folderModal" onclick="if(event.target===this) closeModal()">
+    <div class="modal-box">
+        <div class="modal-head">
+            <h3 id="modalTitle">Папка</h3>
+            <button class="close-btn" onclick="closeModal()">✕</button>
+        </div>
+
+        <div id="passBlock" style="display:none; flex-direction:column; gap:10px;">
+            <p style="font-size:13px; color:#64748b;">Эта папка защищена паролем. Введите код доступа:</p>
+            <input type="password" id="folderPassInput" placeholder="Введите пароль..." onkeydown="if(event.key==='Enter') unlockFolder()">
+            <div class="err-txt" id="folderErr"></div>
+            <button class="btn-primary" onclick="unlockFolder()">Открыть папку</button>
+        </div>
+
+        <div id="filesBlock" class="file-list" style="display:none;"></div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('portalDate').textContent = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    const FOLDERS = {
+        rrc: {
+            title: '📐 РРЦ / ДРЦ — Типовые проекты',
+            password: '',
+            items: [
+                { name: 'ДРЦ Стандарт (48 × 24 × 8 м)', tag: 'Открыть в 2D/3D', url: 'planner.html' },
+                { name: 'РРЦ Региональный (72 × 36 × 10 м)', tag: 'Открыть в 2D/3D', url: 'planner.html' },
+                { name: 'Калькулятор паллетизации для РЦ', tag: 'Открыть расчёт', url: 'pallets.html' }
+            ]
+        },
+        branches: {
+            title: '🏭 Филиалы — База объектов',
+            password: '2027',
+            items: [
+                { name: 'Филиал Москва-Запад (Склад №1)', tag: '2D / 3D План', url: 'planner.html' },
+                { name: 'Филиал Санкт-Петербург (Терминал)', tag: '2D / 3D План', url: 'planner.html' },
+                { name: 'Филиал Екатеринбург (Хаб)', tag: '2D / 3D План', url: 'planner.html' }
+            ]
+        }
+    };
+
+    let activeFolderKey = null;
+
+    function openFolder(key) {
+        activeFolderKey = key;
+        const folder = FOLDERS[key];
+        document.getElementById('modalTitle').textContent = folder.title;
+        document.getElementById('folderErr').textContent = '';
+        document.getElementById('folderPassInput').value = '';
+
+        const isUnlocked = !folder.password || sessionStorage.getItem('folder_ok_' + key) === '1';
+        if (isUnlocked) {
+            showFolderItems(folder);
+        } else {
+            document.getElementById('passBlock').style.display = 'flex';
+            document.getElementById('filesBlock').style.display = 'none';
+            setTimeout(() => document.getElementById('folderPassInput').focus(), 50);
+        }
+        document.getElementById('folderModal').style.display = 'flex';
+    }
+
+    function unlockFolder() {
+        const folder = FOLDERS[activeFolderKey];
+        const val = document.getElementById('folderPassInput').value;
+        if (val === folder.password) {
+            sessionStorage.setItem('folder_ok_' + activeFolderKey, '1');
+            showFolderItems(folder);
+        } else {
+            document.getElementById('folderErr').textContent = 'Неверный пароль доступа';
+        }
+    }
+
+    function showFolderItems(folder) {
+        document.getElementById('passBlock').style.display = 'none';
+        const list = document.getElementById('filesBlock');
+        list.innerHTML = folder.items.map(it => `
+            <a href="${it.url}" class="file-row">
+                <span>📄 ${it.name}</span>
+                <span style="font-size:11px; color:#2563eb; background:#eff6ff; padding:3px 8px; border-radius:5px;">${it.tag} →</span>
+            </a>
+        `).join('');
+        list.style.display = 'flex';
+    }
+
+    function closeModal() {
+        document.getElementById('folderModal').style.display = 'none';
+    }
+</script>
+</body>
+</html>
