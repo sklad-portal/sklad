@@ -107,6 +107,32 @@
             </div>
         </div>
 
+                <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div class="card-title">2. Габариты и вес короба</div>
+                <select id="boxUnit" onchange="toggleBoxUnit()" style="width:auto; padding:2px 6px; font-size:11px; font-weight:700; background:#eff6ff; color:#2563eb; border-color:#bfdbfe;">
+                    <option value="mm" selected>Ед.: мм</option>
+                    <option value="cm">Ед.: см</option>
+                </select>
+            </div>
+            <div class="g3">
+                <div class="inp"><label id="lblBoxL">Длина (мм)</label><input type="number" id="boxL" value="400" min="1" max="2000" step="10"></div>
+                <div class="inp"><label id="lblBoxW">Ширина (мм)</label><input type="number" id="boxW" value="300" min="1" max="2000" step="10"></div>
+                <div class="inp"><label id="lblBoxH">Высота (мм)</label><input type="number" id="boxH" value="250" min="1" max="2000" step="10"></div>
+            </div>
+            <div class="g3">
+                <div class="inp"><label>Вес короба (кг)</label><input type="number" id="boxWeight" value="12.5" min="0.1" max="500" step="0.5"></div>
+                <div class="inp"><label>Свес (мм)</label><input type="number" id="overhang" value="0" min="0" max="100" step="5"></div>
+                <div class="inp">
+                    <label>Укладка</label>
+                    <select id="rotMode">
+                        <option value="auto" selected>Авто (макс.)</option>
+                        <option value="norm">Вдоль</option>
+                        <option value="rot">Поперёк (90°)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
         <div class="card">
             <div class="card-title">3. Партия и транспорт (Фура / Газель)</div>
             <div class="g2">
@@ -122,8 +148,20 @@
                 </div>
             </div>
         </div>
+        <div class="card" style="border-color:#bfdbfe; background:#f8faff;">
+            <div class="card-title" style="color:#1d4ed8;">4. Пакетный расчёт (до 1000+ SKU)</div>
+            <div class="g2">
+                <button class="btn" style="background:#fff; color:#0f172a; border:1px solid #cbd5e1;" onclick="downloadSkuTemplate()">📥 Шаблон CSV</button>
+                <button class="btn" onclick="document.getElementById('skuFileInput').click()">📂 Загрузить SKU</button>
+                <input type="file" id="skuFileInput" accept=".csv,.txt" style="display:none;" onchange="handleSkuUpload(event)">
+            </div>
+            <div id="batchSummary" style="display:none; font-size:11px; background:#fff; border:1px solid #dbeafe; border-radius:6px; padding:7px; flex-direction:column; gap:5px;">
+                <div id="batchStatsText" style="font-weight:700; color:#1e3a8a;"></div>
+                <select id="skuPreviewSelect" onchange="previewSelectedSku()" style="font-size:11px;"></select>
+                <button class="btn btn-green" onclick="exportBatchCSV()">⬇ Скачать результат по всем SKU (CSV)</button>
+            </div>
+        </div>
     </div>
-
     <div class="sb-foot">
         <div class="stats">
             <div class="s-row"><span>Коробов на слое / Слоёв:</span><strong id="stLayer">0 / 0</strong></div>
@@ -193,6 +231,26 @@
         }
         animate();
     }
+    let batchResults = [];
+
+    function toggleBoxUnit() {
+        const unit = document.getElementById('boxUnit').value;
+        const mult = unit === 'cm' ? 0.1 : 10;
+        const step = unit === 'cm' ? '0.5' : '10';
+        const suffix = unit === 'cm' ? '(см)' : '(мм)';
+
+        document.getElementById('lblBoxL').textContent = `Длина ${suffix}`;
+        document.getElementById('lblBoxW').textContent = `Ширина ${suffix}`;
+        document.getElementById('lblBoxH').textContent = `Высота ${suffix}`;
+
+        ['boxL', 'boxW', 'boxH'].forEach(id => {
+            const el = document.getElementById(id);
+            const cur = parseFloat(el.value) || 0;
+            el.value = Number((cur * mult).toFixed(2));
+            el.step = step;
+        });
+        calcPallets();
+    }
 
     function setPalPreset() {
         const t = document.getElementById('palType').value;
@@ -201,20 +259,7 @@
         calcPallets();
     }
 
-    function calcPallets() {
-        const palL = Math.max(300, parseFloat(document.getElementById('palL').value) || 1200);
-        const palW = Math.max(300, parseFloat(document.getElementById('palW').value) || 800);
-        const palH = 144;
-        const maxH = Math.max(200, parseFloat(document.getElementById('maxH').value) || 1800);
-        const palWeight = parseFloat(document.getElementById('palWeight').value) || 0;
-
-        const boxL = Math.max(30, parseFloat(document.getElementById('boxL').value) || 400);
-        const boxW = Math.max(30, parseFloat(document.getElementById('boxW').value) || 300);
-        const boxH = Math.max(30, parseFloat(document.getElementById('boxH').value) || 250);
-        const boxWeight = parseFloat(document.getElementById('boxWeight').value) || 0;
-        const overhang = parseFloat(document.getElementById('overhang').value) || 0;
-        const rotMode = document.getElementById('rotMode').value;
-
+    function computeSinglePack(palL, palW, palH, maxH, palWeight, boxL, boxW, boxH, boxWeight, overhang, rotMode, orderBoxes, truckCap) {
         const effL = palL + overhang * 2;
         const effW = palW + overhang * 2;
 
@@ -234,20 +279,39 @@
         const totalH = palH + layers * boxH;
         const totalWeight = palWeight + totalBoxes * boxWeight;
         const areaUtil = Math.min(100, ((perLayer * boxL * boxW) / (palL * palW)) * 100).toFixed(1);
-
-        const orderBoxes = Math.max(1, parseInt(document.getElementById('totalOrderBoxes').value) || 1);
-        const truckCap = Math.max(1, parseInt(document.getElementById('truckType').value) || 33);
         const reqPallets = totalBoxes > 0 ? Math.ceil(orderBoxes / totalBoxes) : 0;
         const reqTrucks = reqPallets > 0 ? Math.ceil(reqPallets / truckCap) : 0;
 
-        document.getElementById('stLayer').textContent = `${perLayer} шт / ${layers} яр.`;
-        document.getElementById('stHeight').textContent = `${totalH} мм`;
-        document.getElementById('stWeight').textContent = `${totalWeight.toFixed(1)} кг`;
-        document.getElementById('stUtil').textContent = `${areaUtil}%`;
-        document.getElementById('stTruck').textContent = `${reqPallets} пал. / ${reqTrucks} рейс.`;
-        document.getElementById('stTotal').textContent = `${totalBoxes} коробов`;
+        return { palL, palW, palH, boxL, boxW, boxH, boxWeight, palWeight, perLayer, layers, totalBoxes, totalH, totalWeight, areaUtil, orderBoxes, reqPallets, reqTrucks, chosen };
+    }
 
-        lastCalc = { palL, palW, palH, boxL, boxW, boxH, boxWeight, palWeight, perLayer, layers, totalBoxes, totalH, totalWeight, areaUtil, orderBoxes, reqPallets, reqTrucks, chosen };
+    function calcPallets() {
+        const palL = Math.max(300, parseFloat(document.getElementById('palL').value) || 1200);
+        const palW = Math.max(300, parseFloat(document.getElementById('palW').value) || 800);
+        const palH = 144;
+        const maxH = Math.max(200, parseFloat(document.getElementById('maxH').value) || 1800);
+        const palWeight = parseFloat(document.getElementById('palWeight').value) || 0;
+
+        const unitMult = document.getElementById('boxUnit').value === 'cm' ? 10 : 1;
+        const boxL = Math.max(10, (parseFloat(document.getElementById('boxL').value) || 40) * unitMult);
+        const boxW = Math.max(10, (parseFloat(document.getElementById('boxW').value) || 30) * unitMult);
+        const boxH = Math.max(10, (parseFloat(document.getElementById('boxH').value) || 25) * unitMult);
+        const boxWeight = parseFloat(document.getElementById('boxWeight').value) || 0;
+        const overhang = parseFloat(document.getElementById('overhang').value) || 0;
+        const rotMode = document.getElementById('rotMode').value;
+
+        const orderBoxes = Math.max(1, parseInt(document.getElementById('totalOrderBoxes').value) || 1);
+        const truckCap = Math.max(1, parseInt(document.getElementById('truckType').value) || 33);
+
+        lastCalc = computeSinglePack(palL, palW, palH, maxH, palWeight, boxL, boxW, boxH, boxWeight, overhang, rotMode, orderBoxes, truckCap);
+
+        document.getElementById('stLayer').textContent = `${lastCalc.perLayer} шт / ${lastCalc.layers} яр.`;
+        document.getElementById('stHeight').textContent = `${lastCalc.totalH} мм`;
+        document.getElementById('stWeight').textContent = `${lastCalc.totalWeight.toFixed(1)} кг`;
+        document.getElementById('stUtil').textContent = `${lastCalc.areaUtil}%`;
+        document.getElementById('stTruck').textContent = `${lastCalc.reqPallets} пал. / ${lastCalc.reqTrucks} рейс.`;
+        document.getElementById('stTotal').textContent = `${lastCalc.totalBoxes} коробов`;
+
         drawPallet3D(lastCalc);
     }
 
@@ -297,6 +361,101 @@
             }
         }
     }
+    function downloadSkuTemplate() {
+        const rows = [
+            ['Артикул', 'Наименование', 'Длина_мм', 'Ширина_мм', 'Высота_мм', 'Вес_кг', 'Партия_коробов'],
+            ['SKU-001', 'Короб стандарт А', 400, 300, 250, 12.5, 480],
+            ['SKU-002', 'Короб средний Б', 600, 400, 300, 18.0, 200],
+            ['SKU-003', 'Короб малый В', 280, 200, 150, 6.2, 1500]
+        ];
+        const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+        link.download = 'shablon_300_SKU.csv';
+        link.click();
+    }
+
+    function handleSkuUpload(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            const lines = evt.target.result.split(/\r?\n/).filter(l => l.trim() !== '');
+            if (lines.length < 2) return alert('Файл пустой или не содержит строк данных.');
+
+            const palL = Math.max(300, parseFloat(document.getElementById('palL').value) || 1200);
+            const palW = Math.max(300, parseFloat(document.getElementById('palW').value) || 800);
+            const maxH = Math.max(200, parseFloat(document.getElementById('maxH').value) || 1800);
+            const palWeight = parseFloat(document.getElementById('palWeight').value) || 0;
+            const overhang = parseFloat(document.getElementById('overhang').value) || 0;
+            const rotMode = document.getElementById('rotMode').value;
+            const truckCap = Math.max(1, parseInt(document.getElementById('truckType').value) || 33);
+
+            batchResults = [];
+            let sumPallets = 0, sumWeight = 0;
+
+            for (let i = 1; i < lines.length; i++) {
+                const sep = lines[i].includes(';') ? ';' : ',';
+                const cols = lines[i].split(sep).map(s => s.replace(/^"|"$/g, '').trim());
+                if (cols.length < 5) continue;
+
+                const sku = cols[0] || `SKU-${i}`;
+                const name = cols[1] || 'Товар';
+                const bL = parseFloat(cols[2].replace(',', '.')) || 0;
+                const bW = parseFloat(cols[3].replace(',', '.')) || 0;
+                const bH = parseFloat(cols[4].replace(',', '.')) || 0;
+                const bWeight = parseFloat((cols[5] || '0').replace(',', '.')) || 0;
+                const qty = parseInt(cols[6] || '1') || 1;
+                if (bL <= 0 || bW <= 0 || bH <= 0) continue;
+
+                const res = computeSinglePack(palL, palW, 144, maxH, palWeight, bL, bW, bH, bWeight, overhang, rotMode, qty, truckCap);
+                sumPallets += res.reqPallets;
+                sumWeight += (res.reqPallets * palWeight) + (qty * bWeight);
+                batchResults.push({ sku, name, ...res });
+            }
+
+            const totalTrucks = Math.ceil(sumPallets / truckCap);
+            document.getElementById('batchStatsText').textContent = `Обработано: ${batchResults.length} SKU | Итого: ${sumPallets} паллет (~${totalTrucks} фур) | Вес: ${(sumWeight / 1000).toFixed(2)} т`;
+            const sel = document.getElementById('skuPreviewSelect');
+            sel.innerHTML = batchResults.map((item, idx) => `<option value="${idx}">${item.sku} — ${item.name} (${item.totalBoxes} кор/пал, надо ${item.reqPallets} пал.)</option>`).join('');
+            document.getElementById('batchSummary').style.display = 'flex';
+            if (batchResults.length > 0) previewSelectedSku();
+            e.target.value = '';
+        };
+        reader.readAsText(file, 'UTF-8');
+    }
+
+    function previewSelectedSku() {
+        const idx = parseInt(document.getElementById('skuPreviewSelect').value);
+        const item = batchResults[idx];
+        if (!item) return;
+        document.getElementById('boxUnit').value = 'mm';
+        document.getElementById('lblBoxL').textContent = 'Длина (мм)';
+        document.getElementById('lblBoxW').textContent = 'Ширина (мм)';
+        document.getElementById('lblBoxH').textContent = 'Высота (мм)';
+        document.getElementById('boxL').value = item.boxL;
+        document.getElementById('boxW').value = item.boxW;
+        document.getElementById('boxH').value = item.boxH;
+        document.getElementById('boxWeight').value = item.boxWeight;
+        document.getElementById('totalOrderBoxes').value = item.orderBoxes;
+        calcPallets();
+    }
+
+    function exportBatchCSV() {
+        if (batchResults.length === 0) return;
+        const txt = (v) => `="${String(v)}"`;
+        const rows = [
+            ['Артикул', 'Наименование', 'Длина (мм)', 'Ширина (мм)', 'Высота (мм)', 'Вес короба (кг)', 'На слое (шт)', 'Слоёв', 'Коробов на паллете', 'Высота паллеты (мм)', 'Вес паллеты (кг)', 'Исп. площади (%)', 'Партия (кор.)', 'Требуется паллет']
+        ];
+        batchResults.forEach(r => {
+            rows.push([txt(r.sku), txt(r.name), r.boxL, r.boxW, r.boxH, r.boxWeight, r.perLayer, r.layers, r.totalBoxes, r.totalH, r.totalWeight.toFixed(1), r.areaUtil, r.orderBoxes, r.reqPallets]);
+        });
+        const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+        link.download = `raschet_${batchResults.length}_SKU.csv`;
+        link.click();
+    }
 
     function exportPalletCSV() {
         if (!lastCalc) return;
@@ -325,9 +484,12 @@
         link.click();
     }
 
+    const skipInputs = ['boxUnit', 'skuFileInput', 'skuPreviewSelect'];
     document.querySelectorAll('input, select').forEach(el => {
-        el.addEventListener('input', calcPallets);
-        el.addEventListener('change', calcPallets);
+        if (!skipInputs.includes(el.id)) {
+            el.addEventListener('input', calcPallets);
+            el.addEventListener('change', calcPallets);
+        }
     });
     window.addEventListener('resize', () => {
         if (!renderer || !camera) return;
