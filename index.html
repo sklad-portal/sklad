@@ -1121,15 +1121,12 @@
             ? `${Math.round(installCost).toLocaleString('ru-RU')} ₽ (${installVal}%)`
             : `${Math.round(installCost).toLocaleString('ru-RU')} ₽ (фикс.)`;
 
-        let printFrame = document.getElementById('pdfPrintFrame');
-        if (printFrame) printFrame.remove();
-
-        printFrame = document.createElement('iframe');
-        printFrame.id = 'pdfPrintFrame';
-        printFrame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-        document.body.appendChild(printFrame);
-
-        const doc = printFrame.contentWindow.document;
+        const printWin = window.open('', '_blank');
+        if (!printWin) {
+            alert('Разрешите всплывающие окна для этого сайта в адресной строке браузера, чтобы открыть PDF.');
+            return;
+        }
+        const doc = printWin.document;
         doc.open();
         doc.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8">
         <title>${safeTitle} — Спецификация и чертежи</title>
@@ -1197,8 +1194,8 @@
         document.title = `${getSafeFileName(whTitle)}_spec_${whLength}x${whWidth}`;
 
         setTimeout(() => {
-            printFrame.contentWindow.focus();
-            printFrame.contentWindow.print();
+            printWin.focus();
+            printWin.print();
             document.title = oldTitle;
         }, 250);
     }
@@ -2030,16 +2027,16 @@
     }
 
     function addDimLine3D(group, x1, z1, x2, z2, meters, colorHex, bgCss, borderCss, textCss) {
-        if (meters <= 0.01) return;
-        const geom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1, 0.05, z1), new THREE.Vector3(x2, 0.05, z2)]);
+        if (!Number.isFinite(meters) || meters <= 0.01) return;
+        const geom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1, 0.08, z1), new THREE.Vector3(x2, 0.08, z2)]);
         group.add(new THREE.Line(geom, new THREE.LineBasicMaterial({ color: colorHex })));
-        const dotGeom = new THREE.CylinderGeometry(0.11, 0.11, 0.04, 12);
+        const dotGeom = new THREE.CylinderGeometry(0.16, 0.16, 0.08, 12);
         const dotMat = new THREE.MeshBasicMaterial({ color: colorHex });
-        const d1 = new THREE.Mesh(dotGeom, dotMat); d1.position.set(x1, 0.05, z1);
-        const d2 = new THREE.Mesh(dotGeom, dotMat); d2.position.set(x2, 0.05, z2);
+        const d1 = new THREE.Mesh(dotGeom, dotMat); d1.position.set(x1, 0.08, z1);
+        const d2 = new THREE.Mesh(dotGeom, dotMat); d2.position.set(x2, 0.08, z2);
         group.add(d1, d2);
-        const badge = makeFloorLabel3D(`${Number(meters.toFixed(2))} м`, bgCss, borderCss, textCss, 0.9, true);
-        badge.position.set((x1 + x2) / 2, 0.45, (z1 + z2) / 2);
+        const badge = makeFloorLabel3D(`${Number(meters.toFixed(2))} м`, bgCss, borderCss, textCss, 1.45, true);
+        badge.position.set((x1 + x2) / 2, 0.75, (z1 + z2) / 2);
         group.add(badge);
     }
 
@@ -2160,7 +2157,7 @@
 
         const racks = active.racks;
         if (p.showRowGaps && racks.length > 0) {
-            let leftR = racks, rightR = racks, topR = racks, botR = racks;
+            let leftR = racks, rightR = racks[0], topR = racks[0], botR = racks[0];
             racks.forEach(r => {
                 if (r.x < leftR.x) leftR = r;
                 if (r.x + r.w > rightR.x + rightR.w) rightR = r;
