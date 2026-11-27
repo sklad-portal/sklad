@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Планировщик склада 2D / 3D PRO</title>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
     <style>
-        /* === ОБЩИЕ ПЕРЕМЕННЫЕ И СБРОС СТИЛЕЙ === */
         :root {
             --bg: #e2e8f0;
             --sidebar-bg: #f1f5f9;
@@ -309,8 +310,7 @@
         /* === ПРАВАЯ РАБОЧАЯ ОБЛАСТЬ === */
         .workspace { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; background: var(--bg); overflow: hidden; }
         canvas { background: #fff; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
-        #canvas3d { display: none; background: #dbeafe; cursor: grab; }
-        #canvas3d:active { cursor: grabbing; }
+        #view3dContainer { display: none; width: calc(100% - 40px); height: calc(100% - 40px); border-radius: 8px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.08); background: #dbeafe; }
         .overlay-msg {
             position: absolute; top: 12px; right: 12px; background: rgba(15,23,42,0.85); color: #fff;
             padding: 6px 11px; border-radius: 6px; font-size: 11px; pointer-events: none; z-index: 5;
@@ -566,7 +566,7 @@
 <!-- ==================== ПРАВАЯ РАБОЧАЯ ОБЛАСТЬ ==================== -->
 <div class="workspace" id="workspace">
     <canvas id="canvas2d"></canvas>
-    <canvas id="canvas3d"></canvas>
+    <div id="view3dContainer"></div>
     <div class="overlay-msg" id="hintMsg">2D: Колесо — зум | СКМ — сдвиг | ЛКМ — двигать ряды, ворота, зоны | Ctrl+Z — отмена</div>
 </div>
 <script>
@@ -1044,7 +1044,7 @@
         if (!lastState) return;
         const savedCam = { ...cam2d };
         if (currentView === '2d') { cam2d.zoom = 1.0; cam2d.panX = 0; cam2d.panY = 0; draw2D(); }
-        const srcCanvas = currentView === '2d' ? c2d : c3d;
+        const srcCanvas = currentView === '2d' ? c2d : tRenderer.domElement;
         const headerH = 46;
         const outCanvas = document.createElement('canvas');
         outCanvas.width = Math.max(srcCanvas.width, 720);
@@ -1090,10 +1090,10 @@
         Object.assign(cam2d, savedCam);
 
         draw3D();
-        const img3d = c3d.toDataURL('image/png');
+        const img3d = tRenderer.domElement.toDataURL('image/png');
 
-        if (prevView === '2d') { c2d.style.display = 'block'; c3d.style.display = 'none'; draw2D(); }
-        else { c2d.style.display = 'none'; c3d.style.display = 'block'; draw3D(); }
+        if (prevView === '2d') { c2d.style.display = 'block'; tRenderer.domElement.style.display = 'none'; draw2D(); }
+        else { c2d.style.display = 'none'; tRenderer.domElement.style.display = 'block'; draw3D(); }
 
         const { whTitle, whLength, whWidth, p, active, rooms, pillars, gates, effPct, density, effPctAst, densityAst, totalBudget, installCost, installMode, installVal } = lastState;
         const safeTitle = whTitle.replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -1928,366 +1928,267 @@
         ctx.save(); ctx.translate(ox - 16, oy + (whWidth * scale) / 2); ctx.rotate(-Math.PI / 2);
         ctx.fillText(`${whWidth} м`, 0, 0); ctx.restore();
     }
-    /* === ОТРИСОВКА РАЗМЕРНЫХ ВЫНОСОК И ЛИНЕЕК НА ПОЛУ В 3D === */
-    function drawDimBadge3D(ctx, proj, x1, z1, x2, z2, meters, strokeCol, borderCol, textCol) {
-        if (meters <= 0.01) return;
-        const p1 = proj(x1, 0.02, z1);
-        const p2 = proj(x2, 0.02, z2);
-        const midX = (p1.x + p2.x) / 2;
-        const midY = (p1.y + p2.y) / 2;
+    /* === 3D ДВИЖОК НА THREE.JS === */
+    const view3dEl = document.getElementById('view3dContainer');
+    let tScene = null, tCamera = null, tRenderer = null, tControls = null, tWorldGroup = null;
 
-        ctx.strokeStyle = strokeCol;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(p1.x, p1.y);
-        ctx.lineTo(p2.x, p2.y);
-        ctx.stroke();
+    function initThreeJS() {
+        if (tRenderer || typeof THREE === 'undefined') return;
+        tScene = new THREE.Scene();
+        tScene.background = new THREE.Color(0xdbeafe);
+        tScene.fog = new THREE.Fog(0xdbeafe, 80, 260);
 
-        ctx.fillStyle = strokeCol;
-        ctx.beginPath();
-        ctx.arc(p1.x, p1.y, 2.5, 0, Math.PI * 2);
-        ctx.arc(p2.x, p2.y, 2.5, 0, Math.PI * 2);
-        ctx.fill();
+        tCamera = new THREE.PerspectiveCamera(45, view3dEl.clientWidth / Math.max(1, view3dEl.clientHeight), 0.5, 500);
+        tCamera.position.set(-28, 24, 34);
 
-        const label = `${Number(meters.toFixed(2))} м`;
-        const tw = ctx.measureText(label).width + 6;
-        const th = 14;
+        tRenderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        tRenderer.setPixelRatio(window.devicePixelRatio || 1);
+        tRenderer.setSize(view3dEl.clientWidth, view3dEl.clientHeight);
+        tRenderer.shadowMap.enabled = true;
+        tRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        view3dEl.appendChild(tRenderer.domElement);
 
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-        ctx.fillRect(midX - tw / 2, midY - th / 2, tw, th);
-        ctx.strokeStyle = borderCol;
-        ctx.lineWidth = 0.8;
-        ctx.strokeRect(midX - tw / 2, midY - th / 2, tw, th);
+        tControls = new THREE.OrbitControls(tCamera, tRenderer.domElement);
+        tControls.enableDamping = true;
+        tControls.dampingFactor = 0.08;
+        tControls.maxPolarAngle = Math.PI / 2 - 0.03;
+        tControls.minDistance = 4;
+        tControls.maxDistance = 180;
 
-        ctx.fillStyle = textCol;
-        ctx.fillText(label, midX, midY);
-    }
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.85);
+        hemiLight.position.set(0, 40, 0);
+        tScene.add(hemiLight);
 
-    function drawFloorDimensions3D(ctx, proj, cx, cz, whLength, whWidth, p, active, rooms) {
-        ctx.save();
-        ctx.font = 'bold 10px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+        dirLight.position.set(35, 55, 30);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 5;
+        dirLight.shadow.camera.far = 180;
+        const d = 55;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.bias = -0.0005;
+        tScene.add(dirLight);
 
-        /* Общие габариты склада по периметру пола */
-        drawDimBadge3D(ctx, proj, -cx, -cz - 0.8, cx, -cz - 0.8, whLength, '#475569', '#94a3b8', '#0f172a');
-        drawDimBadge3D(ctx, proj, -cx - 0.8, -cz, -cx - 0.8, cz, whWidth, '#475569', '#94a3b8', '#0f172a');
+        tWorldGroup = new THREE.Group();
+        tScene.add(tWorldGroup);
 
-        const racks = active.racks;
-        if (p.showRowGaps && racks.length > 0) {
-            let leftR = racks[0], rightR = racks[0], topR = racks[0], botR = racks[0];
-            racks.forEach(r => {
-                if (r.x < leftR.x) leftR = r;
-                if (r.x + r.w > rightR.x + rightR.w) rightR = r;
-                if (r.y < topR.y) topR = r;
-                if (r.y + r.h > botR.y + botR.h) botR = r;
-            });
-
-            /* Отступы от 4 стен до крайних рядов */
-            drawDimBadge3D(ctx, proj, -cx, leftR.y + leftR.h / 2 - cz, leftR.x - cx, leftR.y + leftR.h / 2 - cz, leftR.x, '#0284c7', '#7dd3fc', '#0369a1');
-            drawDimBadge3D(ctx, proj, rightR.x + rightR.w - cx, rightR.y + rightR.h / 2 - cz, cx, rightR.y + rightR.h / 2 - cz, whLength - (rightR.x + rightR.w), '#0284c7', '#7dd3fc', '#0369a1');
-            drawDimBadge3D(ctx, proj, topR.x + topR.w / 2 - cx, -cz, topR.x + topR.w / 2 - cx, topR.y - cz, topR.y, '#0284c7', '#7dd3fc', '#0369a1');
-            drawDimBadge3D(ctx, proj, botR.x + botR.w / 2 - cx, botR.y + botR.h - cz, botR.x + botR.w / 2 - cx, cz, whWidth - (botR.y + botR.h), '#0284c7', '#7dd3fc', '#0369a1');
-
-            /* Расстояния от дополнительных зон до ближайших стеллажей */
-            rooms.forEach(rm => {
-                let best = null;
-                racks.forEach(r => {
-                    const dx = Math.max(0, rm.x - (r.x + r.w), r.x - (rm.x + rm.w));
-                    const dy = Math.max(0, rm.y - (r.y + r.h), r.y - (rm.y + rm.h));
-                    const dist = Math.hypot(dx, dy);
-
-                    let rx, sx, ry, sy;
-                    if (rm.x + rm.w <= r.x) { rx = rm.x + rm.w; sx = r.x; }
-                    else if (r.x + r.w <= rm.x) { rx = rm.x; sx = r.x + r.w; }
-                    else { rx = sx = (Math.max(rm.x, r.x) + Math.min(rm.x + rm.w, r.x + r.w)) / 2; }
-
-                    if (rm.y + rm.h <= r.y) { ry = rm.y + rm.h; sy = r.y; }
-                    else if (r.y + r.h <= rm.y) { ry = rm.y; sy = r.y + r.h; }
-                    else { ry = sy = (Math.max(rm.y, r.y) + Math.min(rm.y + rm.h, r.y + r.h)) / 2; }
-
-                    if (!best || dist < best.dist) best = { dist, rx, ry, sx, sy };
-                });
-                if (best) {
-                    drawDimBadge3D(ctx, proj, best.rx - cx, best.ry - cz, best.sx - cx, best.sy - cz, best.dist, '#16a34a', '#86efac', '#15803d');
-                }
-            });
-
-            /* Межрядовые проходы Ast между соседними рядами */
-            const groups = {};
-            racks.forEach(r => {
-                if (!groups[r.rowKey]) groups[r.rowKey] = { rotated: r.rotated, minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h };
-                else {
-                    const g = groups[r.rowKey];
-                    g.minX = Math.min(g.minX, r.x); g.maxX = Math.max(g.maxX, r.x + r.w);
-                    g.minY = Math.min(g.minY, r.y); g.maxY = Math.max(g.maxY, r.y + r.h);
-                }
-            });
-            const list = Object.values(groups);
-            if (list.length >= 2) {
-                const isVert = list[0].rotated;
-                list.sort((a, b) => isVert ? (a.minX - b.minX) : (a.minY - b.minY));
-                for (let i = 0; i < list.length - 1; i++) {
-                    const cur = list[i], nxt = list[i + 1];
-                    const gap = isVert ? (nxt.minX - cur.maxX) : (nxt.minY - cur.maxY);
-                    if (gap <= 0.01) continue;
-                    if (!isVert) {
-                        const oMin = Math.max(cur.minX, nxt.minX), oMax = Math.min(cur.maxX, nxt.maxX);
-                        const midX = (oMin <= oMax ? (oMin + oMax) / 2 : (cur.minX + cur.maxX) / 2) - cx;
-                        drawDimBadge3D(ctx, proj, midX, cur.maxY - cz, midX, nxt.minY - cz, gap, '#e11d48', '#fda4af', '#be123c');
-                    } else {
-                        const oMin = Math.max(cur.minY, nxt.minY), oMax = Math.min(cur.maxY, nxt.maxY);
-                        const midZ = (oMin <= oMax ? (oMin + oMax) / 2 : (cur.minY + cur.maxY) / 2) - cz;
-                        drawDimBadge3D(ctx, proj, cur.maxX - cx, midZ, nxt.minX - cx, midZ, gap, '#e11d48', '#fda4af', '#be123c');
-                    }
-                }
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            if (currentView === '3d' && tControls && tRenderer) {
+                tControls.update();
+                tRenderer.render(tScene, tCamera);
             }
         }
-
-        /* Пользовательские линейки */
-        rulers.forEach(rl => {
-            const dist = Math.hypot(rl.x2 - rl.x1, rl.y2 - rl.y1);
-            drawDimBadge3D(ctx, proj, rl.x1 - cx, rl.y1 - cz, rl.x2 - cx, rl.y2 - cz, dist, '#7c3aed', '#c4b5fd', '#5b21b6');
-        });
-
-        ctx.restore();
+        animate3D();
     }
-    /* === УПРАВЛЕНИЕ 3D-КАМЕРОЙ И ПЕРЕКЛЮЧЕНИЕ ВИДОВ === */
-    const cam = { yaw: -0.65, pitch: 0.55, zoom: 1.0, panX: 0, panY: 0, drag: false, btn: 0, lx: 0, ly: 0 };
-    const c3d = document.getElementById('canvas3d');
-
-    c3d.addEventListener('contextmenu', e => e.preventDefault());
-    c3d.addEventListener('mousedown', e => { cam.drag = true; cam.btn = e.button; cam.lx = e.clientX; cam.ly = e.clientY; });
-    window.addEventListener('mouseup', () => cam.drag = false);
-    window.addEventListener('mousemove', e => {
-        if (!cam.drag || currentView !== '3d') return;
-        const dx = e.clientX - cam.lx, dy = e.clientY - cam.ly;
-        cam.lx = e.clientX; cam.ly = e.clientY;
-        if (cam.btn === 0) {
-            cam.yaw += dx * 0.008;
-            cam.pitch = Math.max(0.15, Math.min(1.45, cam.pitch + dy * 0.008));
-        } else {
-            cam.panX += dx; cam.panY += dy;
-        }
-        draw3D();
-    });
-    c3d.addEventListener('wheel', e => {
-        e.preventDefault();
-        cam.zoom = Math.max(0.3, Math.min(4.0, cam.zoom * (e.deltaY > 0 ? 0.9 : 1.1)));
-        draw3D();
-    }, { passive: false });
 
     function switchView(view) {
         currentView = view;
         document.getElementById('btn2d').classList.toggle('active', view === '2d');
         document.getElementById('btn3d').classList.toggle('active', view === '3d');
         c2d.style.display = view === '2d' ? 'block' : 'none';
-        c3d.style.display = view === '3d' ? 'block' : 'none';
+        view3dEl.style.display = view === '3d' ? 'block' : 'none';
         updateHintMsg();
-        if (view === '3d') draw3D(); else draw2D();
+        if (view === '3d') { initThreeJS(); draw3D(); } else { draw2D(); }
     }
 
     function isSlotOccupied(rowIdx, bayNum, lvl, slot, fillRate) {
         if (fillRate <= 0) return false;
         if (fillRate >= 100) return true;
-        const hash = ((rowIdx * 73 + bayNum * 37 + lvl * 19 + slot * 13) % 100);
-        return hash < fillRate;
+        return ((rowIdx * 73 + bayNum * 37 + lvl * 19 + slot * 13) % 100) < fillRate;
     }
 
-    /* === ОТРИСОВКА 3D-ВИЗУАЛИЗАЦИИ === */
+    function makeFloorLabel3D(text, bgColor, borderColor, textColor, scaleFactor = 1) {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = 256; canvas.height = 64;
+        if (bgColor) { ctx.fillStyle = bgColor; ctx.fillRect(4, 8, 248, 48); }
+        if (borderColor) { ctx.strokeStyle = borderColor; ctx.lineWidth = 4; ctx.strokeRect(4, 8, 248, 48); }
+        ctx.fillStyle = textColor;
+        ctx.font = 'bold 28px system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(text, 128, 33);
+        const tex = new THREE.CanvasTexture(canvas);
+        const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.6 * scaleFactor, 0.65 * scaleFactor), mat);
+        mesh.rotation.x = -Math.PI / 2;
+        return mesh;
+    }
+
+    function addDimLine3D(group, x1, z1, x2, z2, meters, colorHex, bgCss, borderCss, textCss) {
+        if (meters <= 0.01) return;
+        const geom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1, 0.03, z1), new THREE.Vector3(x2, 0.03, z2)]);
+        group.add(new THREE.Line(geom, new THREE.LineBasicMaterial({ color: colorHex })));
+        const dotGeom = new THREE.CylinderGeometry(0.08, 0.08, 0.02, 12);
+        const dotMat = new THREE.MeshBasicMaterial({ color: colorHex });
+        const d1 = new THREE.Mesh(dotGeom, dotMat); d1.position.set(x1, 0.03, z1);
+        const d2 = new THREE.Mesh(dotGeom, dotMat); d2.position.set(x2, 0.03, z2);
+        group.add(d1, d2);
+        const badge = makeFloorLabel3D(`${Number(meters.toFixed(2))} м`, bgCss, borderCss, textCss, 0.85);
+        badge.position.set((x1 + x2) / 2, 0.04, (z1 + z2) / 2);
+        group.add(badge);
+    }
     function draw3D() {
         if (!lastState) return;
-        const ws = document.getElementById('workspace');
-        c3d.width = ws.clientWidth - 40;
-        c3d.height = ws.clientHeight - 40;
-        const ctx = c3d.getContext('2d');
-        ctx.clearRect(0, 0, c3d.width, c3d.height);
-
+        if (!tRenderer) initThreeJS();
+        if (!tRenderer) return;
+        const w = view3dEl.clientWidth || 800, h = view3dEl.clientHeight || 600;
+        tCamera.aspect = w / h; tCamera.updateProjectionMatrix(); tRenderer.setSize(w, h);
+        while (tWorldGroup.children.length > 0) {
+            const obj = tWorldGroup.children[0];
+            tWorldGroup.remove(obj);
+            if (obj.geometry) obj.geometry.dispose();
+        }
         const { whLength, whWidth, p, active, rooms, pillars, gates } = lastState;
         const cx = whLength / 2, cz = whWidth / 2;
-        const baseScale = Math.min(c3d.width / (whLength * 1.35), c3d.height / (whWidth * 1.35)) * cam.zoom;
-        const ox = c3d.width / 2 + cam.panX, oy = c3d.height / 2 + cam.panY;
 
-        const cosY = Math.cos(cam.yaw), sinY = Math.sin(cam.yaw);
-        const sinP = Math.sin(cam.pitch), cosP = Math.cos(cam.pitch);
-
-        const proj = (x, y, z) => {
-            const rx = x * cosY - z * sinY;
-            const rz = x * sinY + z * cosY;
-            return {
-                x: ox + rx * baseScale,
-                y: oy + (rz * sinP - y * cosP) * baseScale,
-                depth: rz * cosP + y * sinP
-            };
-        };
-
-        /* Пол и сетка 3D */
-        const floorPts = [proj(-cx, 0, -cz), proj(cx, 0, -cz), proj(cx, 0, cz), proj(-cx, 0, cz)];
-        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
-        ctx.beginPath();
-        floorPts.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
-        ctx.closePath(); ctx.fill(); ctx.stroke();
+        const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(whLength, whWidth), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.85, metalness: 0.05 }));
+        floorMesh.rotation.x = -Math.PI / 2; floorMesh.receiveShadow = true;
+        tWorldGroup.add(floorMesh);
 
         if (p.gridStep > 0) {
-            ctx.strokeStyle = p.gridStep === 1 ? '#e2e8f0' : '#cbd5e1';
-            ctx.lineWidth = p.gridStep === 1 ? 0.6 : 1;
-            for (let gx = p.gridStep; gx < whLength; gx += p.gridStep) {
-                const a = proj(gx - cx, 0, -cz), b = proj(gx - cx, 0, cz);
-                ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-            }
-            for (let gz = p.gridStep; gz < whWidth; gz += p.gridStep) {
-                const a = proj(-cx, 0, gz - cz), b = proj(cx, 0, gz - cz);
-                ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-            }
+            const gridPts = [];
+            for (let gx = p.gridStep; gx < whLength; gx += p.gridStep) gridPts.push(new THREE.Vector3(gx - cx, 0.01, -cz), new THREE.Vector3(gx - cx, 0.01, cz));
+            for (let gz = p.gridStep; gz < whWidth; gz += p.gridStep) gridPts.push(new THREE.Vector3(-cx, 0.01, gz - cz), new THREE.Vector3(cx, 0.01, gz - cz));
+            tWorldGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(gridPts), new THREE.LineBasicMaterial({ color: p.gridStep === 1 ? 0xe2e8f0 : 0xcbd5e1 })));
         }
 
-        /* Зоны на полу в 3D */
         rooms.forEach(rm => {
-            const x1 = rm.x - cx, z1 = rm.y - cz;
-            const x2 = x1 + rm.w, z2 = z1 + rm.h;
-            const pts = [proj(x1, 0, z1), proj(x2, 0, z1), proj(x2, 0, z2), proj(x1, 0, z2)];
-
-            ctx.fillStyle = rm.color;
-            ctx.strokeStyle = '#475569';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            pts.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
-            ctx.closePath(); ctx.fill(); ctx.stroke();
-
-            const center = proj(x1 + rm.w / 2, 0.02, z1 + rm.h / 2);
-            ctx.fillStyle = '#0f172a';
-            ctx.font = 'bold 11px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(rm.name, center.x, center.y);
+            const rMesh = new THREE.Mesh(new THREE.PlaneGeometry(rm.w, rm.h), new THREE.MeshStandardMaterial({ color: rm.color, roughness: 0.8 }));
+            rMesh.rotation.x = -Math.PI / 2; rMesh.position.set(rm.x - cx + rm.w / 2, 0.015, rm.y - cz + rm.h / 2); rMesh.receiveShadow = true;
+            tWorldGroup.add(rMesh);
+            const lbl = makeFloorLabel3D(rm.name, null, null, '#0f172a', 1.1);
+            lbl.position.set(rm.x - cx + rm.w / 2, 0.025, rm.y - cz + rm.h / 2);
+            tWorldGroup.add(lbl);
         });
 
-        /* Размеры и линейки на полу в 3D */
-        drawFloorDimensions3D(ctx, proj, cx, cz, whLength, whWidth, p, active, rooms);
-        const boxes = [];
-        const addBox = (x, y, z, w, h, d, cTop, cFront, cSide, label = '', stroke = true) => {
-            const center = proj(x + w / 2, y + h / 2, z + d / 2);
-            boxes.push({ x, y, z, w, h, d, cTop, cFront, cSide, label, stroke, depth: center.depth });
-        };
-
-        /* Несущие колонны в 3D */
+        const colMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
         pillars.forEach(pl => {
-            addBox(pl.x - cx, 0, pl.y - cz, pl.w, p.wallHeight, pl.h, '#64748b', '#475569', '#334155', '', true);
+            const cMesh = new THREE.Mesh(new THREE.BoxGeometry(pl.w, p.wallHeight, pl.h), colMat);
+            cMesh.position.set(pl.x - cx + pl.w / 2, p.wallHeight / 2, pl.y - cz + pl.h / 2);
+            cMesh.castShadow = true; cMesh.receiveShadow = true;
+            tWorldGroup.add(cMesh);
         });
 
-        /* Доковые ворота в 3D */
         const gateH = Math.min(3.2, p.wallHeight - 0.2);
+        const gateMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4, metalness: 0.3 });
         gates.forEach(g => {
-            if (g.wall === 'top') addBox(g.pos - cx, 0, -cz - 0.08, g.w, gateH, 0.16, '#f59e0b', '#d97706', '#b45309', '', true);
-            else if (g.wall === 'bottom') addBox(g.pos - cx, 0, cz - 0.08, g.w, gateH, 0.16, '#f59e0b', '#d97706', '#b45309', '', true);
-            else if (g.wall === 'left') addBox(-cx - 0.08, 0, g.pos - cz, 0.16, gateH, g.w, '#f59e0b', '#d97706', '#b45309', '', true);
-            else addBox(cx - 0.08, 0, g.pos - cz, 0.16, gateH, g.w, '#f59e0b', '#d97706', '#b45309', '', true);
+            let gGeo, gx, gz;
+            if (g.wall === 'top' || g.wall === 'bottom') { gGeo = new THREE.BoxGeometry(g.w, gateH, 0.22); gx = g.pos - cx + g.w / 2; gz = g.wall === 'top' ? -cz : cz; }
+            else { gGeo = new THREE.BoxGeometry(0.22, gateH, g.w); gx = g.wall === 'left' ? -cx : cx; gz = g.pos - cz + g.w / 2; }
+            const gMesh = new THREE.Mesh(gGeo, gateMat); gMesh.position.set(gx, gateH / 2, gz); gMesh.castShadow = true;
+            tWorldGroup.add(gMesh);
         });
 
-        /* Стеллажи и паллеты в 3D */
-        const totalH = p.levels * p.levelHeight + 0.3;
-        const postW = 0.09, beamH = 0.11, palH = 0.14;
+        const totalH = p.levels * p.levelHeight + 0.3, postW = 0.09, beamH = 0.11, palH = 0.14;
+        const postsList = [], beamsHList = [], beamsVList = [], palsList = [], cargosList = [], dummy = new THREE.Object3D();
 
         active.racks.forEach(r => {
-            const rx = r.x - cx, rz = r.y - cz;
-            const isRot = r.rotated;
-
-            [
-                [rx, rz], [rx + r.w - postW, rz],
-                [rx, rz + r.h - postW], [rx + r.w - postW, rz + r.h - postW]
-            ].forEach(([px, pz]) => {
-                addBox(px, 0, pz, postW, totalH, postW, '#2563eb', '#1d4ed8', '#1e3a8a', '', false);
+            const rx = r.x - cx, rz = r.y - cz, isRot = r.rotated;
+            [[rx + postW / 2, rz + postW / 2], [rx + r.w - postW / 2, rz + postW / 2], [rx + postW / 2, rz + r.h - postW / 2], [rx + r.w - postW / 2, rz + r.h - postW / 2]].forEach(([px, pz]) => {
+                postsList.push({ x: px, y: totalH / 2, z: pz });
             });
-
             for (let lvl = 0; lvl < p.levels; lvl++) {
-                const yBeam = lvl * p.levelHeight + 0.12;
-
+                const yBeam = lvl * p.levelHeight + 0.12 + beamH / 2;
                 if (!isRot) {
-                    addBox(rx, yBeam, rz, r.w, beamH, postW, '#fb923c', '#f97316', '#ea580c', '', false);
-                    addBox(rx, yBeam, rz + r.h - postW, r.w, beamH, postW, '#fb923c', '#f97316', '#ea580c', '', false);
+                    beamsHList.push({ x: rx + r.w / 2, y: yBeam, z: rz + postW / 2, w: r.w });
+                    beamsHList.push({ x: rx + r.w / 2, y: yBeam, z: rz + r.h - postW / 2, w: r.w });
                 } else {
-                    addBox(rx, yBeam, rz, postW, beamH, r.h, '#fb923c', '#f97316', '#ea580c', '', false);
-                    addBox(rx + r.w - postW, yBeam, rz, postW, beamH, r.h, '#fb923c', '#f97316', '#ea580c', '', false);
+                    beamsVList.push({ x: rx + postW / 2, y: yBeam, z: rz + r.h / 2, d: r.h });
+                    beamsVList.push({ x: rx + r.w - postW / 2, y: yBeam, z: rz + r.h / 2, d: r.h });
                 }
-
-                const slots = p.palletsPerBay;
-                const cargoH = p.levelHeight * 0.62;
-                const yPal = (lvl === 0) ? 0.01 : (yBeam + beamH);
-
+                const slots = p.palletsPerBay, cargoH = p.levelHeight * 0.62, yPal = (lvl === 0) ? (0.01 + palH / 2) : (yBeam + beamH / 2 + palH / 2);
                 for (let s = 0; s < slots; s++) {
                     if (!isSlotOccupied(r.rowIdx, r.bayNum, lvl, s, p.fillRate)) continue;
-
+                    let px, pz, pw, pd;
                     if (!isRot) {
-                        const slotW = (r.w - postW * 2) / slots;
-                        const px = rx + postW + s * slotW + slotW * 0.07;
-                        const pw = slotW * 0.86;
-                        const pz = rz + 0.04;
-                        const pd = r.h - 0.08;
-
-                        addBox(px, yPal, pz, pw, palH, pd, '#eab308', '#ca8a04', '#a16207', '', false);
-                        addBox(px + 0.03, yPal + palH, pz + 0.03, pw - 0.06, cargoH, pd - 0.06, '#e2e8f0', '#cbd5e1', '#94a3b8', '', true);
+                        const slotW = (r.w - postW * 2) / slots; pw = slotW * 0.86; pd = r.h - 0.08;
+                        px = rx + postW + s * slotW + slotW * 0.07 + pw / 2; pz = rz + r.h / 2;
                     } else {
-                        const slotD = (r.h - postW * 2) / slots;
-                        const pz = rz + postW + s * slotD + slotD * 0.07;
-                        const pd = slotD * 0.86;
-                        const px = rx + 0.04;
-                        const pw = r.w - 0.08;
+                        const slotD = (r.h - postW * 2) / slots; pw = r.w - 0.08; pd = slotD * 0.86;
+                        px = rx + r.w / 2; pz = rz + postW + s * slotD + slotD * 0.07 + pd / 2;
+                    }
+                    palsList.push({ x: px, y: yPal, z: pz, w: pw, d: pd });
+                    cargosList.push({ x: px, y: yPal + palH / 2 + cargoH / 2, z: pz, w: pw - 0.06, h: cargoH, d: pd - 0.06 });
+                }
+            }
+        });
+        const addInstanced = (items, geo, mat, scaleFn) => {
+            if (items.length === 0) return;
+            const inst = new THREE.InstancedMesh(geo, mat, items.length);
+            inst.castShadow = true; inst.receiveShadow = true;
+            items.forEach((it, idx) => { dummy.position.set(it.x, it.y, it.z); scaleFn(dummy, it); dummy.updateMatrix(); inst.setMatrixAt(idx, dummy.matrix); });
+            tWorldGroup.add(inst);
+        };
 
-                        addBox(px, yPal, pz, pw, palH, pd, '#eab308', '#ca8a04', '#a16207', '', false);
-                        addBox(px + 0.03, yPal + palH, pz + 0.03, pw - 0.06, cargoH, pd - 0.06, '#e2e8f0', '#cbd5e1', '#94a3b8', '', true);
+        addInstanced(postsList, new THREE.BoxGeometry(postW, totalH, postW), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.4, roughness: 0.4 }), (d) => d.scale.set(1, 1, 1));
+        addInstanced(beamsHList, new THREE.BoxGeometry(1, beamH, postW), new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.3, roughness: 0.4 }), (d, it) => d.scale.set(it.w, 1, 1));
+        addInstanced(beamsVList, new THREE.BoxGeometry(postW, beamH, 1), new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.3, roughness: 0.4 }), (d, it) => d.scale.set(1, 1, it.d));
+        addInstanced(palsList, new THREE.BoxGeometry(1, palH, 1), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85 }), (d, it) => d.scale.set(it.w, 1, it.d));
+        addInstanced(cargosList, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 }), (d, it) => d.scale.set(it.w, it.h, it.d));
+
+        if (p.showWalls3d) {
+            const wh = p.wallHeight;
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+            const wFront = new THREE.Mesh(new THREE.PlaneGeometry(whLength, wh), wallMat); wFront.position.set(0, wh / 2, cz);
+            const wBack = new THREE.Mesh(new THREE.PlaneGeometry(whLength, wh), wallMat); wBack.position.set(0, wh / 2, -cz);
+            const wLeft = new THREE.Mesh(new THREE.PlaneGeometry(whWidth, wh), wallMat); wLeft.rotation.y = Math.PI / 2; wLeft.position.set(-cx, wh / 2, 0);
+            const wRight = new THREE.Mesh(new THREE.PlaneGeometry(whWidth, wh), wallMat); wRight.rotation.y = Math.PI / 2; wRight.position.set(cx, wh / 2, 0);
+            tWorldGroup.add(wFront, wBack, wLeft, wRight);
+            const wire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(whLength, wh, whWidth)), new THREE.LineBasicMaterial({ color: 0x334155 }));
+            wire.position.set(0, wh / 2, 0); tWorldGroup.add(wire);
+        }
+
+        addDimLine3D(tWorldGroup, -cx, -cz - 0.9, cx, -cz - 0.9, whLength, 0x475569, '#ffffff', '#94a3b8', '#0f172a');
+        addDimLine3D(tWorldGroup, -cx - 0.9, -cz, -cx - 0.9, cz, whWidth, 0x475569, '#ffffff', '#94a3b8', '#0f172a');
+
+        const racks = active.racks;
+        if (p.showRowGaps && racks.length > 0) {
+            let leftR = racks, rightR = racks, topR = racks, botR = racks;
+            racks.forEach(r => {
+                if (r.x < leftR.x) leftR = r;
+                if (r.x + r.w > rightR.x + rightR.w) rightR = r;
+                if (r.y < topR.y) topR = r;
+                if (r.y + r.h > botR.y + botR.h) botR = r;
+            });
+            addDimLine3D(tWorldGroup, -cx, leftR.y + leftR.h / 2 - cz, leftR.x - cx, leftR.y + leftR.h / 2 - cz, leftR.x, 0x0284c7, '#ffffff', '#7dd3fc', '#0369a1');
+            addDimLine3D(tWorldGroup, rightR.x + rightR.w - cx, rightR.y + rightR.h / 2 - cz, cx, rightR.y + rightR.h / 2 - cz, whLength - (rightR.x + rightR.w), 0x0284c7, '#ffffff', '#7dd3fc', '#0369a1');
+            addDimLine3D(tWorldGroup, topR.x + topR.w / 2 - cx, -cz, topR.x + topR.w / 2 - cx, topR.y - cz, topR.y, 0x0284c7, '#ffffff', '#7dd3fc', '#0369a1');
+            addDimLine3D(tWorldGroup, botR.x + botR.w / 2 - cx, botR.y + botR.h - cz, botR.x + botR.w / 2 - cx, cz, whWidth - (botR.y + botR.h), 0x0284c7, '#ffffff', '#7dd3fc', '#0369a1');
+
+            const groups = {};
+            racks.forEach(r => {
+                if (!groups[r.rowKey]) groups[r.rowKey] = { rotated: r.rotated, minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h };
+                else { const g = groups[r.rowKey]; g.minX = Math.min(g.minX, r.x); g.maxX = Math.max(g.maxX, r.x + r.w); g.minY = Math.min(g.minY, r.y); g.maxY = Math.max(g.maxY, r.y + r.h); }
+            });
+            const list = Object.values(groups);
+            if (list.length >= 2) {
+                const isVert = list.rotated;
+                list.sort((a, b) => isVert ? (a.minX - b.minX) : (a.minY - b.minY));
+                for (let i = 0; i < list.length - 1; i++) {
+                    const cur = list[i], nxt = list[i + 1], gap = isVert ? (nxt.minX - cur.maxX) : (nxt.minY - cur.maxY);
+                    if (gap <= 0.01) continue;
+                    if (!isVert) {
+                        const oMin = Math.max(cur.minX, nxt.minX), oMax = Math.min(cur.maxX, nxt.maxX);
+                        const midX = (oMin <= oMax ? (oMin + oMax) / 2 : (cur.minX + cur.maxX) / 2) - cx;
+                        addDimLine3D(tWorldGroup, midX, cur.maxY - cz, midX, nxt.minY - cz, gap, 0xe11d48, '#ffffff', '#fda4af', '#be123c');
+                    } else {
+                        const oMin = Math.max(cur.minY, nxt.minY), oMax = Math.min(cur.maxY, nxt.maxY);
+                        const midZ = (oMin <= oMax ? (oMin + oMax) / 2 : (cur.minY + cur.maxY) / 2) - cz;
+                        addDimLine3D(tWorldGroup, cur.maxX - cx, midZ, nxt.minX - cx, midZ, gap, 0xe11d48, '#ffffff', '#fda4af', '#be123c');
                     }
                 }
             }
-        });
-
-        boxes.sort((a, b) => a.depth - b.depth);
-
-        boxes.forEach(b => {
-            const p000 = proj(b.x, b.y, b.z), p100 = proj(b.x + b.w, b.y, b.z);
-            const p101 = proj(b.x + b.w, b.y, b.z + b.d), p001 = proj(b.x, b.y, b.z + b.d);
-            const p010 = proj(b.x, b.y + b.h, b.z), p110 = proj(b.x + b.w, b.y + b.h, b.z);
-            const p111 = proj(b.x + b.w, b.y + b.h, b.z + b.d), p011 = proj(b.x, b.y + b.h, b.z + b.d);
-
-            const drawFace = (pts, color) => {
-                ctx.fillStyle = color;
-                ctx.beginPath();
-                pts.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
-                ctx.closePath(); ctx.fill();
-                if (b.stroke) { ctx.strokeStyle = 'rgba(15,23,42,0.28)'; ctx.lineWidth = 0.6; ctx.stroke(); }
-            };
-
-            if (sinY >= 0) drawFace([p000, p001, p011, p010], b.cSide); else drawFace([p100, p101, p111, p110], b.cSide);
-            if (cosY >= 0) drawFace([p001, p101, p111, p011], b.cFront); else drawFace([p000, p100, p110, p010], b.cFront);
-            drawFace([p010, p110, p111, p011], b.cTop);
-        });
-
-        /* Полупрозрачные стены склада в 3D */
-        if (p.showWalls3d) {
-            const wh = p.wallHeight;
-            const topWalls = [proj(-cx, wh, -cz), proj(cx, wh, -cz), proj(cx, wh, cz), proj(-cx, wh, cz)];
-
-            ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
-            for (let i = 0; i < 4; i++) {
-                const next = (i + 1) % 4;
-                ctx.beginPath();
-                ctx.moveTo(floorPts[i].x, floorPts[i].y);
-                ctx.lineTo(floorPts[next].x, floorPts[next].y);
-                ctx.lineTo(topWalls[next].x, topWalls[next].y);
-                ctx.lineTo(topWalls[i].x, topWalls[i].y);
-                ctx.closePath(); ctx.fill();
-            }
-
-            ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)'; ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            topWalls.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
-            ctx.closePath(); ctx.stroke();
-            floorPts.forEach((fp, i) => {
-                ctx.beginPath(); ctx.moveTo(fp.x, fp.y); ctx.lineTo(topWalls[i].x, topWalls[i].y); ctx.stroke();
-            });
         }
+        rulers.forEach(rl => { addDimLine3D(tWorldGroup, rl.x1 - cx, rl.y1 - cz, rl.x2 - cx, rl.y2 - cz, Math.hypot(rl.x2 - rl.x1, rl.y2 - rl.y1), 0x7c3aed, '#f5f3ff', '#c4b5fd', '#5b21b6'); });
+        tRenderer.render(tScene, tCamera);
     }
 
-    /* === ЗАПУСК И ПРИВЯЗКА ВСЕХ ПОЛЕЙ ВВОДА === */
     const skipAutoBind = ['authPassInput', 'roomName', 'roomW', 'roomH', 'roomColor', 'gateWall', 'gatePos', 'gateW', 'gateClear', 'colStepX', 'colStepY', 'palletPreset', 'techPreset', 'jsonFileInput'];
     document.querySelectorAll('input, select').forEach(el => {
         if (!skipAutoBind.includes(el.id)) {
@@ -2296,10 +2197,7 @@
         }
     });
     window.addEventListener('resize', () => currentView === '2d' ? draw2D() : draw3D());
-    renderGatesList();
-    renderPillarsList();
-    renderRoomsList();
-    updatePlanner();
+    renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
 </script>
 </body>
 </html>
