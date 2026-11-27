@@ -4,8 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Калькулятор укладки паллет 3D</title>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
     <style>
         :root {
             --bg: #e2e8f0;
@@ -143,48 +141,58 @@
     <div id="view3d"></div>
     <div class="hint">3D Паллета: ЛКМ — вращать | ПКМ — сдвиг | Колесо — зум</div>
 </div>
+<script src="https://cloudflare.com"></script>
+<script src="https://jsdelivr.net"></script>
 <script>
     const viewEl = document.getElementById('view3d');
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xdbeafe);
-
-    const camera = new THREE.PerspectiveCamera(42, viewEl.clientWidth / Math.max(1, viewEl.clientHeight), 0.1, 100);
-    camera.position.set(1.8, 1.9, 2.2);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(window.devicePixelRatio || 1);
-    renderer.setSize(viewEl.clientWidth, viewEl.clientHeight);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    viewEl.appendChild(renderer.domElement);
-
-    const controls = new THREE.OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.target.set(0, 0.7, 0);
-
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.9));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
-    dirLight.position.set(3, 5, 4);
-    dirLight.castShadow = true;
-    scene.add(dirLight);
-
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.9 }));
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    scene.add(floor);
-    scene.add(new THREE.GridHelper(6, 12, 0xcbd5e1, 0xe2e8f0));
-
-    const worldGroup = new THREE.Group();
-    scene.add(worldGroup);
-
-    function animate() {
-        requestAnimationFrame(animate);
-        controls.update();
-        renderer.render(scene, camera);
-    }
-    animate();
-
+    let scene = null, camera = null, renderer = null, controls = null, worldGroup = null;
     let lastCalc = null;
+
+    function init3D() {
+        if (renderer || typeof THREE === 'undefined') return;
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xdbeafe);
+
+        camera = new THREE.PerspectiveCamera(42, viewEl.clientWidth / Math.max(1, viewEl.clientHeight), 0.1, 100);
+        camera.position.set(1.8, 1.9, 2.2);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(window.devicePixelRatio || 1);
+        renderer.setSize(viewEl.clientWidth, viewEl.clientHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        viewEl.appendChild(renderer.domElement);
+
+        if (typeof THREE.OrbitControls === 'function') {
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.target.set(0, 0.7, 0);
+        } else {
+            camera.lookAt(0, 0.7, 0);
+        }
+
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.9));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+        dirLight.position.set(3, 5, 4);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.9 }));
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+        scene.add(new THREE.GridHelper(6, 12, 0xcbd5e1, 0xe2e8f0));
+
+        worldGroup = new THREE.Group();
+        scene.add(worldGroup);
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (controls) controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+    }
 
     function setPalPreset() {
         const t = document.getElementById('palType').value;
@@ -244,11 +252,13 @@
     }
 
     function drawPallet3D(d) {
+        if (!renderer) init3D();
+        if (!renderer || !worldGroup) return;
         while (worldGroup.children.length > 0) worldGroup.remove(worldGroup.children[0]);
-        const s = 0.001; // мм в метры
+
+        const s = 0.001;
         const pL = d.palL * s, pW = d.palW * s, pH = d.palH * s;
 
-        // Деревянный поддон
         const palMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 });
         const topDeck = new THREE.Mesh(new THREE.BoxGeometry(pL, 0.025, pW), palMat);
         topDeck.position.y = pH - 0.0125; topDeck.castShadow = true; topDeck.receiveShadow = true;
@@ -264,7 +274,6 @@
             });
         });
 
-        // Коробки слоями
         if (d.totalBoxes === 0) return;
         const bL = d.chosen.bL * s, bW = d.chosen.bW * s, bH = d.boxH * s;
         const gap = 0.006;
@@ -321,6 +330,7 @@
         el.addEventListener('change', calcPallets);
     });
     window.addEventListener('resize', () => {
+        if (!renderer || !camera) return;
         camera.aspect = viewEl.clientWidth / Math.max(1, viewEl.clientHeight);
         camera.updateProjectionMatrix();
         renderer.setSize(viewEl.clientWidth, viewEl.clientHeight);
