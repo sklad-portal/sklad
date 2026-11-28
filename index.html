@@ -110,7 +110,6 @@
         <span id="portalDate"></span>
     </div>
 
-    <!-- СЕКЦИЯ 1: ПАПКИ -->
     <section>
         <div class="sec-title"><span class="dot"></span> ПАПКИ ( 2 )</div>
         <div class="grid-folders">
@@ -118,7 +117,7 @@
                 <div class="icon-box">📐</div>
                 <div class="card-info">
                     <div class="card-title">РРЦ / ДРЦ</div>
-                    <div class="card-sub">Типовые проекты распределительных центров</div>
+                    <div class="card-sub" id="sub_rrc">Сохранённых проектов: 0</div>
                 </div>
             </div>
 
@@ -126,37 +125,35 @@
                 <div class="icon-box">🏭<span class="mini-lock">🔒</span></div>
                 <div class="card-info">
                     <div class="card-title">Филиалы</div>
-                    <div class="card-sub">состав скрыт</div>
+                    <div class="card-sub" id="sub_branches">состав скрыт</div>
                     <div class="badge-lock">🔒 по паролю</div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- СЕКЦИЯ 2: ИНСТРУМЕНТЫ И ОТЧЁТЫ -->
     <section>
         <div class="sec-title"><span class="dot"></span> ИНСТРУМЕНТЫ И ОТЧЁТЫ ( 2 )</div>
         <div class="grid-tools">
             <div class="card tool-card" onclick="location.href='planner.html'">
                 <div class="icon-box">🗄️</div>
                 <div class="card-title">2D / 3D Планировщик склада PRO</div>
-                <div class="tool-desc">Расстановка фронтальных стеллажей, учёт колонн, доковых ворот, проходов Ast, расчёт сметы и 3D-визуализация (Three.js).</div>
+                <div class="tool-desc">Проектирование склада с нуля: стеллажи, колонны, доковые ворота, проходы Ast, расчёт сметы и 3D-визуализация (Three.js).</div>
                 <div class="badge-ok">РАБОТАЕТ • 2D / 3D ENGINE</div>
             </div>
 
             <div class="card tool-card" onclick="location.href='pallets.html'">
                 <div class="icon-box">📦</div>
                 <div class="card-title">Калькулятор укладки паллет</div>
-                <div class="tool-desc">Укладка коробок на EUR / FIN паллеты в 3D, подбор фуры или газели, расчёт веса и экспорт отчёта в Excel (CSV).</div>
-                <div class="badge-ok">РАБОТАЕТ • EUR / FIN / ФУРА</div>
+                <div class="tool-desc">Укладка коробок на EUR / FIN паллеты в 3D, подбор фуры или газели, пакетный расчёт 300+ SKU и экспорт в Excel.</div>
+                <div class="badge-ok">РАБОТАЕТ • EUR / FIN / 300+ SKU</div>
             </div>
         </div>
     </section>
 </div>
 
-<!-- МОДАЛЬНОЕ ОКНО ПАПКИ / ПАРОЛЯ -->
 <div class="modal-bg" id="folderModal" onclick="if(event.target===this) closeModal()">
-    <div class="modal-box">
+    <div class="modal-box" style="max-width:520px;">
         <div class="modal-head">
             <h3 id="modalTitle">Папка</h3>
             <button class="close-btn" onclick="closeModal()">✕</button>
@@ -169,46 +166,52 @@
             <button class="btn-primary" onclick="unlockFolder()">Открыть папку</button>
         </div>
 
-        <div id="filesBlock" class="file-list" style="display:none;"></div>
+        <div id="filesBlock" style="display:none; flex-direction:column; gap:10px;">
+            <div id="filesListContainer" class="file-list" style="max-height:320px; overflow-y:auto;"></div>
+            <div style="display:flex; gap:8px; border-top:1px solid #e2e8f0; padding-top:10px;">
+                <a href="planner.html" class="btn-primary" style="text-decoration:none; text-align:center; flex:1;">+ Новый склад с нуля</a>
+                <button class="btn-primary" style="background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1;" onclick="exportFolderBackup()">📤 Бэкап</button>
+                <button class="btn-primary" style="background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1;" onclick="document.getElementById('importFolderInput').click()">📥 Импорт</button>
+                <input type="file" id="importFolderInput" accept=".json" style="display:none;" onchange="importFolderBackup(event)">
+            </div>
+        </div>
     </div>
 </div>
-
 <script>
+    const STORAGE_KEY = 'wh_portal_projects_v1';
     document.getElementById('portalDate').textContent = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
 
-    const FOLDERS = {
-        rrc: {
-            title: '📐 РРЦ / ДРЦ — Типовые проекты',
-            password: '',
-            items: [
-                { name: 'ДРЦ Стандарт (48 × 24 × 8 м)', tag: 'Открыть в 2D/3D', url: 'planner.html' },
-                { name: 'РРЦ Региональный (72 × 36 × 10 м)', tag: 'Открыть в 2D/3D', url: 'planner.html' },
-                { name: 'Калькулятор паллетизации для РЦ', tag: 'Открыть расчёт', url: 'pallets.html' }
-            ]
-        },
-        branches: {
-            title: '🏭 Филиалы — База объектов',
-            password: '2027',
-            items: [
-                { name: 'Филиал Москва-Запад (Склад №1)', tag: '2D / 3D План', url: 'planner.html' },
-                { name: 'Филиал Санкт-Петербург (Терминал)', tag: '2D / 3D План', url: 'planner.html' },
-                { name: 'Филиал Екатеринбург (Хаб)', tag: '2D / 3D План', url: 'planner.html' }
-            ]
-        }
+    const FOLDERS_META = {
+        rrc: { title: '📐 РРЦ / ДРЦ — Проекты распределительных центров', password: '' },
+        branches: { title: '🏭 Филиалы — База складских объектов', password: '2027' }
     };
 
     let activeFolderKey = null;
 
+    function getSavedProjects() {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch(e) { return []; }
+    }
+
+    function updateFolderCounters() {
+        const list = getSavedProjects();
+        const rrcCount = list.filter(p => p.category === 'rrc').length;
+        const brCount = list.filter(p => p.category === 'branches').length;
+        document.getElementById('sub_rrc').textContent = rrcCount > 0 ? `Сохранённых складов: ${rrcCount}` : 'Папка пуста (создайте проект в планировщике)';
+        if (sessionStorage.getItem('folder_ok_branches') === '1') {
+            document.getElementById('sub_branches').textContent = `Сохранённых складов: ${brCount}`;
+        }
+    }
+
     function openFolder(key) {
         activeFolderKey = key;
-        const folder = FOLDERS[key];
-        document.getElementById('modalTitle').textContent = folder.title;
+        const meta = FOLDERS_META[key];
+        document.getElementById('modalTitle').textContent = meta.title;
         document.getElementById('folderErr').textContent = '';
         document.getElementById('folderPassInput').value = '';
 
-        const isUnlocked = !folder.password || sessionStorage.getItem('folder_ok_' + key) === '1';
+        const isUnlocked = !meta.password || sessionStorage.getItem('folder_ok_' + key) === '1';
         if (isUnlocked) {
-            showFolderItems(folder);
+            showFolderItems(key);
         } else {
             document.getElementById('passBlock').style.display = 'flex';
             document.getElementById('filesBlock').style.display = 'none';
@@ -218,31 +221,91 @@
     }
 
     function unlockFolder() {
-        const folder = FOLDERS[activeFolderKey];
-        const val = document.getElementById('folderPassInput').value;
-        if (val === folder.password) {
+        const meta = FOLDERS_META[activeFolderKey];
+        if (document.getElementById('folderPassInput').value === meta.password) {
             sessionStorage.setItem('folder_ok_' + activeFolderKey, '1');
-            showFolderItems(folder);
+            updateFolderCounters();
+            showFolderItems(activeFolderKey);
         } else {
             document.getElementById('folderErr').textContent = 'Неверный пароль доступа';
         }
     }
 
-    function showFolderItems(folder) {
+    function showFolderItems(key) {
         document.getElementById('passBlock').style.display = 'none';
-        const list = document.getElementById('filesBlock');
-        list.innerHTML = folder.items.map(it => `
-            <a href="${it.url}" class="file-row">
-                <span>📄 ${it.name}</span>
-                <span style="font-size:11px; color:#2563eb; background:#eff6ff; padding:3px 8px; border-radius:5px;">${it.tag} →</span>
-            </a>
-        `).join('');
-        list.style.display = 'flex';
+        const items = getSavedProjects().filter(p => p.category === key);
+        const container = document.getElementById('filesListContainer');
+
+        if (items.length === 0) {
+            container.innerHTML = `
+                <div style="text-align:center; padding:24px 12px; color:#64748b; font-size:13px; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1;">
+                    В этой папке пока нет сохранённых складов.<br>
+                    Откройте <b>Планировщик склада</b>, создайте схему, выберите эту папку внизу и нажмите <b>«💾 В папку портала»</b>.
+                </div>`;
+        } else {
+            container.innerHTML = items.map(it => `
+                <div class="file-row" style="padding:8px 10px; gap:8px;">
+                    <a href="planner.html?project=${encodeURIComponent(it.id)}" style="text-decoration:none; color:inherit; flex:1; display:flex; flex-direction:column; gap:2px;">
+                        <span>📄 ${it.title}</span>
+                        <span style="font-size:11px; color:#64748b; font-weight:400;">Габариты: ${it.dims} • <b>${it.pallets} пал.</b> • изм. ${it.updatedAt}</span>
+                    </a>
+                    <a href="planner.html?project=${encodeURIComponent(it.id)}" style="text-decoration:none; font-size:11px; color:#2563eb; background:#eff6ff; padding:4px 8px; border-radius:5px;">Открыть →</a>
+                    <button onclick="deleteProject('${it.id}')" title="Удалить проект" style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca; border-radius:5px; padding:4px 7px; cursor:pointer; font-size:11px; font-weight:700;">✕</button>
+                </div>
+            `).join('');
+        }
+        document.getElementById('filesBlock').style.display = 'flex';
     }
 
-    function closeModal() {
-        document.getElementById('folderModal').style.display = 'none';
+    function deleteProject(id) {
+        if (!confirm('Удалить этот склад из папки?')) return;
+        const list = getSavedProjects().filter(p => p.id !== id);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        updateFolderCounters();
+        showFolderItems(activeFolderKey);
     }
+
+    function exportFolderBackup() {
+        const items = getSavedProjects().filter(p => p.category === activeFolderKey);
+        if (items.length === 0) return alert('В этой папке пока нечего выгружать.');
+        const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `backup_${activeFolderKey}_${new Date().toISOString().slice(0,10)}.json`;
+        link.click();
+    }
+
+    function importFolderBackup(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            try {
+                const imported = JSON.parse(evt.target.result);
+                if (!Array.isArray(imported)) throw new Error();
+                let current = getSavedProjects();
+                imported.forEach(item => {
+                    if (item && item.id && item.payload) {
+                        item.category = activeFolderKey;
+                        const idx = current.findIndex(c => c.id === item.id);
+                        if (idx >= 0) current[idx] = item;
+                        else current.unshift(item);
+                    }
+                });
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+                updateFolderCounters();
+                showFolderItems(activeFolderKey);
+                alert('Проекты успешно загружены в папку!');
+            } catch(err) {
+                alert('Ошибка чтения файла резервной копии.');
+            }
+            e.target.value = '';
+        };
+        reader.readAsText(file);
+    }
+
+    function closeModal() { document.getElementById('folderModal').style.display = 'none'; }
+    updateFolderCounters();
 </script>
 </body>
 </html>
