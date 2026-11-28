@@ -1996,7 +1996,6 @@
                 const tag = eff.tunnel > 0 ? `${r.bayNum}[Т]` : (eff.hasOverride ? `${r.bayNum}*` : `${r.bayNum}`);
                 ctx.fillText(tag, rx + rw / 2, ry + rh / 2);
             }
-            }
         });
 
         /* 6. Несущие колонны */
@@ -2272,8 +2271,8 @@
             items.forEach((it, idx) => { dummy.position.set(it.x, it.y, it.z); scaleFn(dummy, it); dummy.updateMatrix(); inst.setMatrixAt(idx, dummy.matrix); });
             tWorldGroup.add(inst);
         };
-
-        addInstanced(postsList, new THREE.BoxGeometry(postW, totalH, postW), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.4, roughness: 0.4 }), (d) => d.scale.set(1, 1, 1));
+        
+        addInstanced(postsList, new THREE.BoxGeometry(postW, 1, postW), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.4, roughness: 0.4 }), (d, it) => d.scale.set(1, it.h, 1));
         addInstanced(beamsHList, new THREE.BoxGeometry(1, beamH, postW), new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.3, roughness: 0.4 }), (d, it) => d.scale.set(it.w, 1, 1));
         addInstanced(beamsVList, new THREE.BoxGeometry(postW, beamH, 1), new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.3, roughness: 0.4 }), (d, it) => d.scale.set(1, 1, it.d));
         addInstanced(palsList, new THREE.BoxGeometry(1, palH, 1), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 }), (d, it) => d.scale.set(it.w, 1, it.d));
@@ -2355,7 +2354,7 @@
         tRenderer.render(tScene, tCamera);
     }
 
-    const skipAutoBind = ['authPassInput', 'roomName', 'roomW', 'roomH', 'roomColor', 'gateWall', 'gatePos', 'gateW', 'gateClear', 'colStepX', 'colStepY', 'palletPreset', 'techPreset', 'jsonFileInput'];'ovLevels', 'ovLevelH', 'ovPalType', 'ovTunnel', 'portalCategory'
+    const skipAutoBind = ['authPassInput', 'roomName', 'roomW', 'roomH', 'roomColor', 'gateWall', 'gatePos', 'gateW', 'gateClear', 'colStepX', 'colStepY', 'palletPreset', 'techPreset', 'jsonFileInput', 'ovLevels', 'ovLevelH', 'ovPalType', 'ovTunnel', 'portalCategory'];
     document.querySelectorAll('input, select').forEach(el => {
         if (!skipAutoBind.includes(el.id)) {
             el.addEventListener('input', () => updatePlanner());
@@ -2368,7 +2367,7 @@
             version: 2,
             whTitle: getWhTitle(),
             category: document.getElementById('portalCategory').value,
-            rooms, pillars, gates, rulers, racksEnabled, rowShifts,
+            rooms, pillars, gates, rulers, racksEnabled, rowShifts, rackOverrides,
             deletedKeys: Array.from(deletedKeys),
             inputs: {}
         };
@@ -2392,6 +2391,7 @@
         rulers = data.rulers || [];
         racksEnabled = data.racksEnabled !== undefined ? data.racksEnabled : true;
         rowShifts = data.rowShifts || {};
+        rackOverrides = data.rackOverrides || {};
         deletedKeys = new Set(data.deletedKeys || []);
         Object.entries(data.inputs).forEach(([id, val]) => {
             const el = document.getElementById(id);
@@ -2407,23 +2407,8 @@
         const title = getWhTitle();
         const cat = document.getElementById('portalCategory').value;
         const payload = buildProjectPayload();
-        const totalPallets = lastState ? lastState.active.pallets : 0;
+        const totalPallets = lastState ? lastState.active.totalPallets : 0;
         const dims = `${payload.inputs.whLength || 48}×${payload.inputs.whWidth || 24}×${payload.inputs.wallHeight || 8}м`;
-
-        const key = 'wh_portal_projects_v1';
-        let list = [];
-        try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch(e) { list = []; }
-
-        const existingIdx = list.findIndex(p => p.title.toLowerCase() === title.toLowerCase() && p.category === cat);
-        const record = {
-            id: existingIdx >= 0 ? list[existingIdx].id : ('proj_' + Date.now()),
-            title,
-            category: cat,
-            dims,
-            pallets: totalPallets,
-            updatedAt: new Date().toLocaleDateString('ru-RU'),
-            payload
-        };
 
         if (existingIdx >= 0) list[existingIdx] = record;
         else list.unshift(record);
