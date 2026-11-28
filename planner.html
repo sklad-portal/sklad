@@ -551,6 +551,13 @@
             <div class="s-row budget"><span>Ориентировочный бюджет:</span><span id="statBudget">0 ₽</span></div>
             <div class="s-row main"><span>Вместимость:</span><span id="statPallets">0 паллет</span></div>
         </div>
+                <div style="display:grid; grid-template-columns: 1.1fr 1.4fr; gap:6px;">
+            <select id="portalCategory" style="font-weight:700; background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;">
+                <option value="rrc">📁 РРЦ / ДРЦ</option>
+                <option value="branches">🏭 Филиал</option>
+            </select>
+            <button class="btn" style="background:#7c3aed;" onclick="saveToPortalFolder()">💾 В папку портала</button>
+        </div>
         <div class="g3">
             <button class="btn" onclick="exportJSON()">Сохр. JSON</button>
             <button class="btn btn-outline" onclick="document.getElementById('jsonFileInput').click()">Загр. JSON</button>
@@ -589,14 +596,14 @@
     }
 
     /* === СОСТОЯНИЕ ПРИЛОЖЕНИЯ === */
-    let rooms = [{ id: 1, name: 'Экспедиция', x: 0, y: 0, w: 5, h: 10, color: '#fef08a' }];
-    let pillars = [{ id: 101, x: 12, y: 12, w: 0.6, h: 0.6 }];
-    let gates = [{ id: 201, wall: 'bottom', pos: 10, w: 3.0, clear: 3.0 }];
+    let rooms = [];
+    let pillars = [];
+    let gates = [];
     let rulers = [];
     let rulerMode = false;
     let rulerStart = null;
     let rulerHover = null;
-    let racksEnabled = true;
+    let racksEnabled = false;
 
     let rowShifts = {};
     let deletedKeys = new Set();
@@ -2224,7 +2231,93 @@
         }
     });
     window.addEventListener('resize', () => currentView === '2d' ? draw2D() : draw3D());
-    renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
+    function buildProjectPayload() {
+        const data = {
+            version: 2,
+            whTitle: getWhTitle(),
+            category: document.getElementById('portalCategory').value,
+            rooms, pillars, gates, rulers, racksEnabled, rowShifts,
+            deletedKeys: Array.from(deletedKeys),
+            inputs: {}
+        };
+        document.querySelectorAll('input, select').forEach(el => {
+            if (el.id && !skipAutoBind.includes(el.id) && el.id !== 'portalCategory') {
+                data.inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value;
+            }
+        });
+        return data;
+    }
+
+    function applyProjectPayload(data) {
+        if (!data || !data.inputs) return;
+        document.getElementById('whTitle').value = data.whTitle || 'Склад';
+        if (data.category && document.getElementById('portalCategory')) {
+            document.getElementById('portalCategory').value = data.category;
+        }
+        rooms = data.rooms || [];
+        pillars = data.pillars || [];
+        gates = data.gates || [];
+        rulers = data.rulers || [];
+        racksEnabled = data.racksEnabled !== undefined ? data.racksEnabled : true;
+        rowShifts = data.rowShifts || {};
+        deletedKeys = new Set(data.deletedKeys || []);
+        Object.entries(data.inputs).forEach(([id, val]) => {
+            const el = document.getElementById(id);
+            if (el) {
+                if (el.type === 'checkbox') el.checked = Boolean(val);
+                else el.value = val;
+            }
+        });
+        renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
+    }
+
+    function saveToPortalFolder() {
+        const title = getWhTitle();
+        const cat = document.getElementById('portalCategory').value;
+        const payload = buildProjectPayload();
+        const totalPallets = lastState ? lastState.active.pallets : 0;
+        const dims = `${payload.inputs.whLength || 48}×${payload.inputs.whWidth || 24}×${payload.inputs.wallHeight || 8}м`;
+
+        const key = 'wh_portal_projects_v1';
+        let list = [];
+        try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch(e) { list = []; }
+
+        const existingIdx = list.findIndex(p => p.title.toLowerCase() === title.toLowerCase() && p.category === cat);
+        const record = {
+            id: existingIdx >= 0 ? list[existingIdx].id : ('proj_' + Date.now()),
+            title,
+            category: cat,
+            dims,
+            pallets: totalPallets,
+            updatedAt: new Date().toLocaleDateString('ru-RU'),
+            payload
+        };
+
+        if (existingIdx >= 0) list[existingIdx] = record;
+        else list.unshift(record);
+
+        localStorage.setItem(key, JSON.stringify(list));
+        const folderName = cat === 'rrc' ? 'РРЦ / ДРЦ' : 'Филиалы';
+        alert(`Склад «${title}» (${dims}, ${totalPallets} пал.) сохранён в папку «${folderName}»!`);
+    }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const loadId = urlParams.get('project');
+    if (loadId) {
+        try {
+            const list = JSON.parse(localStorage.getItem('wh_portal_projects_v1') || '[]');
+            const found = list.find(p => p.id === loadId);
+            if (found && found.payload) {
+                applyProjectPayload(found.payload);
+            } else {
+                renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
+            }
+        } catch(e) {
+            renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
+        }
+    } else {
+        renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
+    }
 </script>
 </body>
 </html>
