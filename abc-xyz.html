@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ABC-XYZ Анализатор товарной матрицы</title>
+    <style>
+        :root {
+            --bg: #f1f5f9; --panel: #ffffff; --primary: #2563eb; --success: #16a34a;
+            --text: #0f172a; --muted: #64748b; --border: #cbd5e1;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+        .topbar {
+            background: var(--panel); border-bottom: 1px solid var(--border); padding: 12px 24px;
+            display: flex; justify-content: space-between; align-items: center; gap: 12px;
+        }
+        .back-btn {
+            background: #f1f5f9; border: 1px solid var(--border); border-radius: 6px; padding: 6px 11px;
+            font-size: 12px; font-weight: 700; color: var(--text); text-decoration: none;
+        }
+        .back-btn:hover { background: #e2e8f0; }
+        .topbar h1 { font-size: 16px; font-weight: 800; }
+        .wrap { max-width: 1240px; width: 100%; margin: 20px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 18px; }
+        .toolbar {
+            background: var(--panel); border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px;
+            display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+        }
+        .btn {
+            background: var(--primary); color: #fff; border: none; padding: 8px 14px; border-radius: 7px;
+            font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+        .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+        .btn-green { background: var(--success); }
+        .thresholds { display: flex; gap: 12px; align-items: center; font-size: 12px; color: var(--muted); }
+        .thresholds input { width: 54px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 5px; font-weight: 700; text-align: center; }
+
+        .grid-main { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; }
+        .card { background: var(--panel); border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+        .card-title { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }
+
+        /* Матрица 3x3 */
+        .matrix { display: grid; grid-template-columns: 40px repeat(3, 1fr); gap: 8px; align-items: stretch; }
+        .m-head { font-size: 11px; font-weight: 800; text-align: center; color: var(--muted); padding: 4px; }
+        .m-row-lbl { display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; color: var(--muted); }
+        .cell {
+            border-radius: 9px; padding: 10px; border: 1px solid rgba(0,0,0,0.08); cursor: pointer;
+            transition: 0.15s; display: flex; flex-direction: column; gap: 4px;
+        }
+        .cell:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        .cell.active { outline: 2.5px solid #0f172a; }
+        .c-ax { background: #dcfce7; } .c-ay { background: #d1fae5; } .c-az { background: #fef9c3; }
+        .c-bx { background: #e0f2fe; } .c-by { background: #f1f5f9; } .c-bz { background: #ffedd5; }
+        .c-cx { background: #f3e8ff; } .c-cy { background: #f8fafc; } .c-cz { background: #fee2e2; }
+        .c-top { display: flex; justify-content: space-between; font-weight: 800; font-size: 13px; }
+        .c-stat { font-size: 11px; color: #334155; }
+        .c-zone { font-size: 10px; font-weight: 700; color: #0f172a; margin-top: 2px; }
+
+        .zone-cards { display: flex; flex-direction: column; gap: 8px; }
+        .z-box { border-left: 4px solid var(--primary); background: #f8fafc; padding: 10px 12px; border-radius: 6px; font-size: 12px; }
+        .z-box strong { display: block; margin-bottom: 2px; font-size: 13px; }
+
+        .table-wrap { overflow-x: auto; max-height: 380px; border: 1px solid #e2e8f0; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th { position: sticky; top: 0; background: #f8fafc; text-align: left; padding: 8px 10px; border-bottom: 1px solid #cbd5e1; font-size: 11px; color: var(--muted); }
+        td { padding: 7px 10px; border-bottom: 1px solid #f1f5f9; }
+        .badge { padding: 2px 7px; border-radius: 5px; font-weight: 800; font-size: 11px; }
+    </style>
+</head>
+<body>
+
+<div class="topbar">
+    <div style="display:flex; align-items:center; gap:12px;">
+        <a href="index.html" class="back-btn">← Портал</a>
+        <h1>📊 ABC-XYZ Анализатор товарной матрицы и зонирования</h1>
+    </div>
+    <button class="btn btn-green" onclick="exportAbcCSV()">⬇ Выгрузить результат в Excel (CSV)</button>
+</div>
+
+<div class="wrap">
+    <div class="toolbar">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-outline" onclick="downloadAbcTemplate()">📥 Скачать шаблон Excel (CSV)</button>
+            <button class="btn" onclick="document.getElementById('abcFile').click()">📂 Загрузить выгрузку SKU (CSV)</button>
+            <input type="file" id="abcFile" accept=".csv,.txt" style="display:none;" onchange="handleAbcUpload(event)">
+            <button class="btn btn-outline" onclick="loadDemoData()">🔄 Демо-пример (20 SKU)</button>
+        </div>
+        <div class="thresholds">
+            <span>Порог A (%): <input type="number" id="thrA" value="80" min="50" max="95" onchange="recalcCurrent()"></span>
+            <span>Порог B (%): <input type="number" id="thrB" value="95" min="70" max="99" onchange="recalcCurrent()"></span>
+            <button class="btn btn-outline" onclick="filterGroup('ALL')">Показать все (<span id="cntAll">0</span>)</button>
+        </div>
+    </div>
+
+    <div class="grid-main">
+        <div class="card">
+            <div class="card-title">Матрица ABC-XYZ (кликните по ячейке для фильтрации)</div>
+            <div class="matrix" id="matrixGrid"></div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Рекомендации по размещению на складе (Slotting)</div>
+            <div class="zone-cards" id="zoneSummary"></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-title" id="tblTitle">Детализация по артикулам</div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Артикул</th>
+                        <th>Наименование</th>
+                        <th>Обращений / мес</th>
+                        <th>Доля кумул. %</th>
+                        <th>Коэф. вариации</th>
+                        <th>Группа</th>
+                        <th>Рекомендуемая зона склада</th>
+                    </tr>
+                </thead>
+                <tbody id="abcTbody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<script>
+    let rawItems = [];
+    let analyzedItems = [];
+    let currentFilter = 'ALL';
+
+    const ZONE_RULES = {
+        AX: { zone: 'Золотая зона (1–2 ярус у ворот)', color: '#dcfce7', desc: 'Максимальная оборачиваемость и стабильный спрос. Размещать на нижних ярусах вдоль главной магистрали у экспедиции.' },
+        AY: { zone: 'Золотая зона (1–2 ярус у ворот)', color: '#d1fae5', desc: 'Высокий спрос с умеренными колебаниями. Держать в зоне быстрого отбора с увеличенным страховым запасом.' },
+        AZ: { zone: 'Зона буферного отбора (1 ярус)', color: '#fef9c3', desc: 'Высокий, но непредсказуемый спрос (акции/сезон). Выделить отдельный буфер у ворот отгрузки.' },
+        BX: { zone: 'Средняя зона (2–3 ярус, центр)', color: '#e0f2fe', desc: 'Стабильный средний спрос. Размещать в центральной части склада на 2–3 ярусах.' },
+        BY: { zone: 'Средняя зона (2–3 ярус, центр)', color: '#f1f5f9', desc: 'Стандартное хранение в средней зоне стеллажей, пополнение по мере снижения остатка.' },
+        BZ: { zone: 'Зона резерва (3–4 ярус)', color: '#ffedd5', desc: 'Нестабильный средний спрос. Хранить на верхних ярусах с пополнением по факту заказа.' },
+        CX: { zone: 'Дальние ряды / Верхние ярусы', color: '#f3e8ff', desc: 'Редкие обращения, но стабильный расход. Размещать в глубине склада.' },
+        CY: { zone: 'Дальние ряды / Верхние ярусы', color: '#f8fafc', desc: 'Низкая оборачиваемость. Использовать верхние ярусы (4–5 уровень) или мезонин.' },
+        CZ: { zone: 'Зона неликвидов / Дальний угол', color: '#fee2e2', desc: 'Редкий и хаотичный спрос. Вынести в самую дальнюю зону хранения, проверить на неликвид.' }
+    };
+
+    function loadDemoData() {
+        rawItems = [
+            { sku: 'SKU-101', name: 'Вода питьевая 1.5л (уп)', picks: 1420, cv: 12 },
+            { sku: 'SKU-102', name: 'Масло подсолнечное 1л', picks: 1180, cv: 15 },
+            { sku: 'SKU-103', name: 'Сахар-песок 1кг (уп)', picks: 980, cv: 18 },
+            { sku: 'SKU-104', name: 'Сок яблочный 1л', picks: 860, cv: 28 },
+            { sku: 'SKU-105', name: 'Чай чёрный 100 пак.', picks: 740, cv: 22 },
+            { sku: 'SKU-106', name: 'Кофе растворимый 190г', picks: 620, cv: 34 },
+            { sku: 'SKU-107', name: 'Напиток газированный 2л (акция)', picks: 590, cv: 68 },
+            { sku: 'SKU-108', name: 'Макароны спагетти 450г', picks: 410, cv: 14 },
+            { sku: 'SKU-109', name: 'Крупа гречневая 800г', picks: 350, cv: 19 },
+            { sku: 'SKU-110', name: 'Мука пшеничная 2кг', picks: 290, cv: 27 },
+            { sku: 'SKU-111', name: 'Консервы горошек 400г', picks: 240, cv: 31 },
+            { sku: 'SKU-112', name: 'Шоколад молочный 90г', picks: 210, cv: 55 },
+            { sku: 'SKU-113', name: 'Печенье овсяное 300г', picks: 165, cv: 24 },
+            { sku: 'SKU-114', name: 'Соус томатный 500г', picks: 120, cv: 42 },
+            { sku: 'SKU-115', name: 'Специи набор для плова', picks: 65, cv: 16 },
+            { sku: 'SKU-116', name: 'Оливки без косточки 300г', picks: 52, cv: 38 },
+            { sku: 'SKU-117', name: 'Сироп кленовый 250мл', picks: 34, cv: 45 },
+            { sku: 'SKU-118', name: 'Уксус бальзамический 500мл', picks: 22, cv: 72 },
+            { sku: 'SKU-119', name: 'Подарочный набор №4', picks: 14, cv: 95 },
+            { sku: 'SKU-120', name: 'Спец. тара выставочная', picks: 8, cv: 110 }
+        ];
+        recalcCurrent();
+    }
+
+    function recalcCurrent() {
+        if (rawItems.length === 0) return;
+        const thrA = parseFloat(document.getElementById('thrA').value) || 80;
+        const thrB = parseFloat(document.getElementById('thrB').value) || 95;
+
+        const sorted = [...rawItems].sort((a, b) => b.picks - a.picks);
+        const totalPicks = sorted.reduce((s, it) => s + it.picks, 0) || 1;
+        let cum = 0;
+
+        analyzedItems = sorted.map(it => {
+            const share = (it.picks / totalPicks) * 100;
+            cum += share;
+            const abc = cum <= thrA ? 'A' : (cum <= thrB ? 'B' : 'C');
+            const xyz = it.cv <= 25 ? 'X' : (it.cv <= 50 ? 'Y' : 'Z');
+            const group = abc + xyz;
+            const rule = ZONE_RULES[group];
+            return { ...it, cumPct: cum, abc, xyz, group, zone: rule.zone };
+        });
+
+        document.getElementById('cntAll').textContent = analyzedItems.length;
+        renderMatrix();
+        renderZoneSummary();
+        renderTable();
+    }
+    function renderMatrix() {
+        const grid = document.getElementById('matrixGrid');
+        let html = `<div></div><div class="m-head">X (стабильный ≤25%)</div><div class="m-head">Y (колебания 25–50%)</div><div class="m-head">Z (нестабильный &gt;50%)</div>`;
+
+        ['A', 'B', 'C'].forEach(row => {
+            html += `<div class="m-row-lbl">${row}</div>`;
+            ['X', 'Y', 'Z'].forEach(col => {
+                const g = row + col;
+                const items = analyzedItems.filter(it => it.group === g);
+                const pct = analyzedItems.length ? ((items.length / analyzedItems.length) * 100).toFixed(0) : 0;
+                const activeCls = currentFilter === g ? 'active' : '';
+                html += `
+                    <div class="cell c-${g.toLowerCase()} ${activeCls}" onclick="filterGroup('${g}')">
+                        <div class="c-top"><span>${g}</span><span>${items.length} SKU</span></div>
+                        <div class="c-stat">Доля ассортимента: ${pct}%</div>
+                        <div class="c-zone">→ ${ZONE_RULES[g].zone.split('(')}</div>
+                    </div>`;
+            });
+        });
+        grid.innerHTML = html;
+    }
+
+    function renderZoneSummary() {
+        const gold = analyzedItems.filter(i => ['AX', 'AY', 'AZ'].includes(i.group)).length;
+        const mid = analyzedItems.filter(i => ['BX', 'BY'].includes(i.group)).length;
+        const far = analyzedItems.filter(i => ['BZ', 'CX', 'CY', 'CZ'].includes(i.group)).length;
+
+        document.getElementById('zoneSummary').innerHTML = `
+            <div class="z-box" style="border-color:#16a34a;">
+                <strong>🟢 Золотая зона отбора у ворот (${gold} SKU)</strong>
+                Разместить на 1–2 ярусах ближайших к экспедиции рядов. Обеспечивает до 80% всех отборов с минимальным пробегом техники.
+            </div>
+            <div class="z-box" style="border-color:#2563eb;">
+                <strong>🔵 Центральная зона стеллажей (${mid} SKU)</strong>
+                Разместить в средней части склада на 2–3 ярусах. Оптимальный баланс скорости доступа и плотности хранения.
+            </div>
+            <div class="z-box" style="border-color:#f59e0b;">
+                <strong>🟠 Верхние ярусы и дальние ряды (${far} SKU)</strong>
+                Убрать на 4–5 ярусы и в глубину склада, чтобы освободить нижние уровни под быстрые товары группы A.
+            </div>
+        `;
+    }
+
+    function filterGroup(g) {
+        currentFilter = (currentFilter === g && g !== 'ALL') ? 'ALL' : g;
+        document.getElementById('tblTitle').textContent = currentFilter === 'ALL'
+            ? `Детализация по всем артикулам (${analyzedItems.length})`
+            : `Фильтр по группе ${currentFilter} — ${ZONE_RULES[currentFilter].desc}`;
+        renderMatrix();
+        renderTable();
+    }
+
+    function renderTable() {
+        const list = currentFilter === 'ALL' ? analyzedItems : analyzedItems.filter(i => i.group === currentFilter);
+        document.getElementById('abcTbody').innerHTML = list.map(it => `
+            <tr>
+                <td><b>${it.sku}</b></td>
+                <td>${it.name}</td>
+                <td>${it.picks}</td>
+                <td>${it.cumPct.toFixed(1)}%</td>
+                <td>${it.cv}%</td>
+                <td><span class="badge" style="background:${ZONE_RULES[it.group].color};">${it.group}</span></td>
+                <td>${it.zone}</td>
+            </tr>
+        `).join('');
+    }
+
+    function downloadAbcTemplate() {
+        const rows = [
+            ['Артикул', 'Наименование', 'Обращений_в_месяц', 'Коэф_вариации_процент'],
+            ['SKU-001', 'Товар пример 1', 1250, 14],
+            ['SKU-002', 'Товар пример 2', 430, 32],
+            ['SKU-003', 'Товар пример 3', 45, 78]
+        ];
+        const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+        a.download = 'shablon_ABC_XYZ.csv';
+        a.click();
+    }
+
+    function handleAbcUpload(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            const lines = evt.target.result.split(/\r?\n/).filter(l => l.trim() !== '');
+            if (lines.length < 2) return alert('Файл пустой.');
+            const parsed = [];
+            for (let i = 1; i < lines.length; i++) {
+                const sep = lines[i].includes(';') ? ';' : ',';
+                const cols = lines[i].split(sep).map(s => s.replace(/^"|"$/g, '').trim());
+                if (cols.length < 3) continue;
+                const picks = parseFloat((cols[2] || '0').replace(',', '.')) || 0;
+                const cv = parseFloat((cols[3] || '20').replace(',', '.')) || 20;
+                parsed.push({ sku: cols[0] || `SKU-${i}`, name: cols[1] || 'Товар', picks, cv });
+            }
+            if (parsed.length === 0) return alert('Не удалось прочитать строки.');
+            rawItems = parsed;
+            currentFilter = 'ALL';
+            recalcCurrent();
+            e.target.value = '';
+        };
+        reader.readAsText(file, 'UTF-8');
+    }
+
+
+    function exportAbcCSV() {
+        if (analyzedItems.length === 0) return;
+        const txt = (v) => `="${String(v)}"`;
+        const rows = [['Артикул', 'Наименование', 'Обращений_в_мес', 'Накопленная_доля_%', 'Коэф_вариации_%', 'Группа_ABC_XYZ', 'Зона_размещения']];
+        analyzedItems.forEach(it => rows.push([txt(it.sku), txt(it.name), it.picks, it.cumPct.toFixed(1), it.cv, it.group, txt(it.zone)]));
+        const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+        a.download = `ABC_XYZ_analiz_${analyzedItems.length}_SKU.csv`;
+        a.click();
+    }
+
+    loadDemoData();
+</script>
+</body>
+</html>
