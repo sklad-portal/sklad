@@ -576,6 +576,45 @@
     <canvas id="canvas2d"></canvas>
     <div id="view3dContainer"></div>
     <div class="overlay-msg" id="hintMsg">2D: Колесо — зум | СКМ — сдвиг | ЛКМ — двигать ряды, ворота, зоны | Ctrl+Z — отмена</div>
+    <div id="secInspector" style="display:none; position:absolute; top:52px; left:16px; width:300px; background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:14px 16px; box-shadow:0 12px 32px rgba(15,23,42,0.18); z-index:40; flex-direction:column; gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+            <strong id="secInspTitle" style="font-size:13px; color:#0f172a;">Настройка секции</strong>
+            <button onclick="closeSecInspector()" style="background:none; border:none; font-size:16px; cursor:pointer; color:#64748b;">✕</button>
+        </div>
+
+        <div class="g2">
+            <div class="inp"><label>Ярусов в секции</label><input type="number" id="ovLevels" min="1" max="15" step="1"></div>
+            <div class="inp"><label>Высота яруса (м)</label><input type="number" id="ovLevelH" min="0.4" max="4.0" step="0.05"></div>
+        </div>
+
+        <div class="g2">
+            <div class="inp">
+                <label>Тип паллет</label>
+                <select id="ovPalType">
+                    <option value="default">Общий (по плану)</option>
+                    <option value="EUR">EUR (0.8 × 1.2 м)</option>
+                    <option value="FIN">FIN (1.0 × 1.2 м)</option>
+                    <option value="Pal1.6">Pal1.6 (шир. 1.6 м)</option>
+                    <option value="Pal2">Pal2 (шир. 2.0 м)</option>
+                </select>
+            </div>
+            <div class="inp">
+                <label>Тоннель снизу</label>
+                <select id="ovTunnel">
+                    <option value="0">Нет (обычный)</option>
+                    <option value="1">1 ярус (проход)</option>
+                    <option value="2">2 яруса (проезд)</option>
+                    <option value="3">3 яруса (портал)</option>
+                </select>
+            </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:6px; margin-top:2px;">
+            <button class="btn" onclick="applySecOverride('section')">Применить к этой секции</button>
+            <button class="btn" style="background:#0284c7;" onclick="applySecOverride('row')">Применить ко всему ряду</button>
+            <button class="btn btn-outline" onclick="resetSecOverride()">Сбросить к общим настройкам</button>
+        </div>
+    </div>
 </div>
 <script>
     /* === ПРОВЕРКА ПАРОЛЯ ПРИ ВХОДЕ (Поменяй '2026' на свой пароль) === */
@@ -607,6 +646,73 @@
 
     let rowShifts = {};
     let deletedKeys = new Set();
+        let rackOverrides = {};
+    let selectedSecObj = null;
+    const PALLET_TYPES_MAP = {
+        EUR: { w: 0.8, d: 1.2, label: 'EUR' },
+        FIN: { w: 1.0, d: 1.2, label: 'FIN' },
+        'Pal1.6': { w: 1.6, d: 1.2, label: 'Pal1.6' },
+        Pal2: { w: 2.0, d: 1.2, label: 'Pal2' }
+    };
+
+    function getEffectiveBayProps(r, p) {
+        const ov = rackOverrides[r.key] || rackOverrides[r.rowKey] || {};
+        const levels = ov.levels !== undefined ? ov.levels : p.levels;
+        const levelHeight = ov.levelHeight !== undefined ? ov.levelHeight : p.levelHeight;
+        const tunnel = ov.tunnel || 0;
+        const palType = ov.palType || 'default';
+        let palletsPerBay = p.palletsPerBay;
+        if (palType !== 'default' && PALLET_TYPES_MAP[palType]) {
+            const baySpan = r.rotated ? r.h : r.w;
+            palletsPerBay = Math.max(1, Math.floor((baySpan - 0.12) / (PALLET_TYPES_MAP[palType].w + 0.05)));
+        }
+        const activeLevels = Math.max(0, levels - tunnel);
+        return { levels, levelHeight, tunnel, palType, palletsPerBay, activeLevels, hasOverride: Object.keys(ov).length > 0 };
+    }
+
+    function openSecInspector(r) {
+        selectedSecObj = r;
+        const eff = getEffectiveBayProps(r, lastState.p);
+        document.getElementById('secInspTitle').textContent = `${r.rowCode}, Секция №${r.bayNum}`;
+        document.getElementById('ovLevels').value = eff.levels;
+        document.getElementById('ovLevelH').value = eff.levelHeight;
+        document.getElementById('ovPalType').value = eff.palType;
+        document.getElementById('ovTunnel').value = String(eff.tunnel);
+        document.getElementById('secInspector').style.display = 'flex';
+    }
+
+    function closeSecInspector() {
+        document.getElementById('secInspector').style.display = 'none';
+        selectedSecObj = null;
+    }
+
+    function applySecOverride(scope) {
+        if (!selectedSecObj) return;
+        const data = {
+            levels: Math.max(1, parseInt(document.getElementById('ovLevels').value) || 4),
+            levelHeight: Math.max(0.4, parseFloat(document.getElementById('ovLevelH').value) || 1.5),
+            palType: document.getElementById('ovPalType').value,
+            tunnel: parseInt(document.getElementById('ovTunnel').value) || 0
+        };
+        if (scope === 'section') {
+            rackOverrides[selectedSecObj.key] = data;
+        } else {
+            lastState.active.racks.filter(r => r.rowKey === selectedSecObj.rowKey).forEach(r => {
+                delete rackOverrides[r.key];
+            });
+            rackOverrides[selectedSecObj.rowKey] = data;
+        }
+        closeSecInspector();
+        updatePlanner();
+    }
+
+    function resetSecOverride() {
+        if (!selectedSecObj) return;
+        delete rackOverrides[selectedSecObj.key];
+        delete rackOverrides[selectedSecObj.rowKey];
+        closeSecInspector();
+        updatePlanner();
+    }
     let currentView = '2d';
     let lastState = null;
 
@@ -928,10 +1034,14 @@
             }
         });
 
-        const beamLevels = Math.max(0, p.levels - 1);
-        const totalBeams = racks.length * beamLevels * 2;
-        const totalPallets = racks.length * p.levels * p.palletsPerBay;
-
+        let totalBeams = 0;
+        let totalPallets = 0;
+        racks.forEach(r => {
+            const eff = getEffectiveBayProps(r, p);
+            const beamLvls = Math.max(0, eff.levels - 1 - eff.tunnel);
+            totalBeams += beamLvls * 2;
+            totalPallets += eff.activeLevels * eff.palletsPerBay;
+        });
         return { racks, rowsMeta, rowCount: Object.keys(byRow).length, totalBays: racks.length, totalFrames, totalBeams, totalPallets };
     }
     /* === ОБНОВЛЕНИЕ ВСЕХ РАСЧЁТОВ, ПЛОЩАДИ (+ AST) И БЮДЖЕТА (% ИЛИ ₽) === */
@@ -1362,7 +1472,16 @@
     }, { passive: false });
 
     c2d.addEventListener('dblclick', e => {
-        if (currentView !== '2d' || rulerMode) return;
+        if (currentView !== '2d' || rulerMode || !lastState) return;
+        const rect = c2d.getBoundingClientRect();
+        const mx = (e.clientX - rect.left - view2d.ox) / view2d.scale;
+        const my = (e.clientY - rect.top - view2d.oy) / view2d.scale;
+        for (const r of lastState.active.racks) {
+            if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
+                openSecInspector(r);
+                return;
+            }
+        }
         resetZoom2D();
     });
 
@@ -1412,6 +1531,12 @@
         for (let i = rooms.length - 1; i >= 0; i--) {
             const rm = rooms[i];
             if (mx >= rm.x && mx <= rm.x + rm.w && my >= rm.y && my <= rm.y + rm.h) { removeRoom(rm.id); return; }
+        }
+                for (const r of lastState.active.racks) {
+            if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
+                openSecInspector(r);
+                return;
+            }
         }
     });
 
@@ -1855,18 +1980,22 @@
             const rw = r.w * scale, rh = r.h * scale;
             const isDraggedRow = (dragMode === 'row' && dragItem && dragItem.rowKey === r.rowKey);
 
-            ctx.fillStyle = isDraggedRow ? '#0284c7' : (r.type === 'single' ? '#3b82f6' : '#1d4ed8');
+            const eff = getEffectiveBayProps(r, p);
+            const isSel = selectedSecObj && selectedSecObj.key === r.key;
+            ctx.fillStyle = isSel ? '#7c3aed' : (isDraggedRow ? '#0284c7' : (eff.tunnel > 0 ? '#0d9488' : (eff.hasOverride ? '#4f46e5' : (r.type === 'single' ? '#3b82f6' : '#1d4ed8'))));
             ctx.fillRect(rx, ry, rw, rh);
-            ctx.strokeStyle = isDraggedRow ? '#facc15' : '#ffffff';
-            ctx.lineWidth = isDraggedRow ? 1.5 : Math.max(0.5, scale * 0.04);
+            ctx.strokeStyle = (isDraggedRow || isSel) ? '#facc15' : '#ffffff';
+            ctx.lineWidth = (isDraggedRow || isSel) ? 1.8 : Math.max(0.5, scale * 0.04);
             ctx.strokeRect(rx, ry, rw, rh);
 
             if (p.showLabels && Math.min(rw, rh) > 9) {
                 ctx.fillStyle = '#ffffff';
-                ctx.font = `bold ${Math.min(12, Math.floor(Math.min(rw, rh) * 0.65))}px sans-serif`;
+                ctx.font = `bold ${Math.min(11, Math.floor(Math.min(rw, rh) * 0.58))}px sans-serif`;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(r.bayNum, rx + rw / 2, ry + rh / 2);
+                const tag = eff.tunnel > 0 ? `${r.bayNum}[Т]` : (eff.hasOverride ? `${r.bayNum}*` : `${r.bayNum}`);
+                ctx.fillText(tag, rx + rw / 2, ry + rh / 2);
+            }
             }
         });
 
@@ -2104,12 +2233,14 @@
         const postsList = [], beamsHList = [], beamsVList = [], palsList = [], cargosList = [], dummy = new THREE.Object3D();
 
         active.racks.forEach(r => {
+            const eff = getEffectiveBayProps(r, p);
+            const bayTotalH = eff.levels * eff.levelHeight + 0.3;
             const rx = r.x - cx, rz = r.y - cz, isRot = r.rotated;
             [[rx + postW / 2, rz + postW / 2], [rx + r.w - postW / 2, rz + postW / 2], [rx + postW / 2, rz + r.h - postW / 2], [rx + r.w - postW / 2, rz + r.h - postW / 2]].forEach(([px, pz]) => {
-                postsList.push({ x: px, y: totalH / 2, z: pz });
+                postsList.push({ x: px, y: bayTotalH / 2, z: pz, h: bayTotalH });
             });
-            for (let lvl = 0; lvl < p.levels; lvl++) {
-                const yBeam = lvl * p.levelHeight + 0.12 + beamH / 2;
+            for (let lvl = eff.tunnel; lvl < eff.levels; lvl++) {
+                const yBeam = lvl * eff.levelHeight + 0.12 + beamH / 2;
                 if (!isRot) {
                     beamsHList.push({ x: rx + r.w / 2, y: yBeam, z: rz + postW / 2, w: r.w });
                     beamsHList.push({ x: rx + r.w / 2, y: yBeam, z: rz + r.h - postW / 2, w: r.w });
@@ -2117,7 +2248,8 @@
                     beamsVList.push({ x: rx + postW / 2, y: yBeam, z: rz + r.h / 2, d: r.h });
                     beamsVList.push({ x: rx + r.w - postW / 2, y: yBeam, z: rz + r.h / 2, d: r.h });
                 }
-                const slots = p.palletsPerBay, cargoH = p.levelHeight * 0.62, yPal = (lvl === 0) ? (0.01 + palH / 2) : (yBeam + beamH / 2 + palH / 2);
+                const slots = eff.palletsPerBay, cargoH = eff.levelHeight * 0.62;
+                const yPal = (lvl === 0) ? (0.01 + palH / 2) : (yBeam + beamH / 2 + palH / 2);
                 for (let s = 0; s < slots; s++) {
                     if (!isSlotOccupied(r.rowIdx, r.bayNum, lvl, s, p.fillRate)) continue;
                     let px, pz, pw, pd;
@@ -2223,7 +2355,7 @@
         tRenderer.render(tScene, tCamera);
     }
 
-    const skipAutoBind = ['authPassInput', 'roomName', 'roomW', 'roomH', 'roomColor', 'gateWall', 'gatePos', 'gateW', 'gateClear', 'colStepX', 'colStepY', 'palletPreset', 'techPreset', 'jsonFileInput'];
+    const skipAutoBind = ['authPassInput', 'roomName', 'roomW', 'roomH', 'roomColor', 'gateWall', 'gatePos', 'gateW', 'gateClear', 'colStepX', 'colStepY', 'palletPreset', 'techPreset', 'jsonFileInput'];'ovLevels', 'ovLevelH', 'ovPalType', 'ovTunnel', 'portalCategory'
     document.querySelectorAll('input, select').forEach(el => {
         if (!skipAutoBind.includes(el.id)) {
             el.addEventListener('input', () => updatePlanner());
