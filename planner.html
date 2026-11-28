@@ -2410,6 +2410,21 @@
         const totalPallets = lastState ? lastState.active.totalPallets : 0;
         const dims = `${payload.inputs.whLength || 48}×${payload.inputs.whWidth || 24}×${payload.inputs.wallHeight || 8}м`;
 
+        const key = 'wh_portal_projects_v1';
+        let list = [];
+        try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch(e) { list = []; }
+
+        const existingIdx = list.findIndex(p => p.title.toLowerCase() === title.toLowerCase() && p.category === cat);
+        const record = {
+            id: existingIdx >= 0 ? list[existingIdx].id : ('proj_' + Date.now()),
+            title,
+            category: cat,
+            dims,
+            pallets: totalPallets,
+            updatedAt: new Date().toLocaleDateString('ru-RU'),
+            payload
+        };
+
         if (existingIdx >= 0) list[existingIdx] = record;
         else list.unshift(record);
 
