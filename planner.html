@@ -1057,11 +1057,23 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
     function calculateLayout(dimX, dimY, p, roomList, pillarList, gateRects, isVertical) {
         if (!racksEnabled) return { racks: [], rowsMeta: [], rowCount: 0, totalBays: 0, totalFrames: 0, totalBeams: 0, totalPallets: 0 };
 
-        const usableX = dimX - p.aisleStart - p.aisleEnd;
-        const baysPerRow = Math.max(0, Math.floor(usableX / p.bayLength));
-        const startX = p.aisleStart + (usableX - baysPerRow * p.bayLength) / 2;
-        let currentY = p.wallClearance;
-        const maxY = dimY - p.wallClearance;
+        const storageMode = document.getElementById('storageMode') ? document.getElementById('storageMode').value : 'rack';
+        const isGlobalFloor = (storageMode === 'floor');
+        const effP = isGlobalFloor ? {
+            ...p,
+            rackDepth: 1.2,
+            bayLength: 0.85,
+            aisleWidth: parseFloat(document.getElementById('floorAst').value) || 2.8,
+            levels: getFloorLevelsCount(),
+            levelHeight: parseFloat(document.getElementById('floorPalH').value) || 1.5,
+            palletsPerBay: 1
+        } : p;
+
+        const usableX = dimX - effP.aisleStart - effP.aisleEnd;
+        const baysPerRow = Math.max(0, Math.floor(usableX / effP.bayLength));
+        const startX = effP.aisleStart + (usableX - baysPerRow * effP.bayLength) / 2;
+        let currentY = effP.wallClearance;
+        const maxY = dimY - effP.wallClearance;
         const racks = [];
         const rowsMeta = [];
         let rowIdx = 0;
@@ -1078,12 +1090,12 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             let firstBayPos = null;
 
             for (let i = 0; i < baysPerRow; i++) {
-                const bx = startX + i * p.bayLength;
+                const bx = startX + i * effP.bayLength;
                 const key = `${rowKey}_${i + 1}`;
                 const wx = isVertical ? (y + rShift.x) : (bx + rShift.x);
                 const wy = isVertical ? (bx + rShift.y) : (y + rShift.y);
-                const ww = isVertical ? p.rackDepth : p.bayLength;
-                const wh = isVertical ? p.bayLength : p.rackDepth;
+                const ww = isVertical ? effP.rackDepth : effP.bayLength;
+                const wh = isVertical ? effP.bayLength : effP.rackDepth;
 
                 if (!intersectsObstacle(wx, wy, ww, wh, roomList, pillarList, gateRects)) {
                     bayNum++;
@@ -1091,11 +1103,63 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
                         if (firstBayPos === null) firstBayPos = { x: wx, y: wy };
                         racks.push({
                             key, rowKey, rowIdx, rowCode, bayNum,
-                            x: wx, y: wy, w: ww, h: wh, type, rotated: isVertical
+                            x: wx, y: wy, w: ww, h: wh, type, rotated: isVertical, isFloor: isGlobalFloor
                         });
                     }
                 }
             }
+            if (firstBayPos !== null) {
+                rowsMeta.push({ rowCode, x: firstBayPos.x, y: firstBayPos.y, h: effP.rackDepth, rotated: isVertical });
+            }
+        };
+
+        if (currentY + effP.rackDepth <= maxY) { addRow(currentY, 'single'); currentY += effP.rackDepth + effP.aisleWidth; }
+        const dblW = 2 * effP.rackDepth + (isGlobalFloor ? 0.05 : 0.1);
+        while (currentY + dblW + effP.aisleWidth + effP.rackDepth <= maxY) {
+            addRow(currentY, 'double'); currentY += effP.rackDepth + (isGlobalFloor ? 0.05 : 0.1);
+            addRow(currentY, 'double'); currentY += effP.rackDepth + effP.aisleWidth;
+        }
+        if (currentY + effP.rackDepth <= maxY) addRow(currentY, 'single');
+
+        if (storageMode === 'mixed' && racksEnabled) {
+            let nextIdx = rowIdx + 1;
+            roomList.filter(rm => rm.storageType === 'floor' || rm.storageType === 'rack').forEach(rm => {
+                const sub = generateZoneSubStorage(rm, p, pillarList, gateRects, nextIdx);
+                racks.push(...sub.racks);
+                rowsMeta.push(...sub.rowsMeta);
+                nextIdx = sub.nextRowIdx;
+            });
+        }
+
+        let totalFrames = 0;
+        const byRow = {};
+        racks.forEach(r => {
+            if (!r.isFloor) {
+                if (!byRow[r.rowIdx]) byRow[r.rowIdx] = [];
+                byRow[r.rowIdx].push(r.bayNum);
+            }
+        });
+        Object.values(byRow).forEach(nums => {
+            nums.sort((a, b) => a - b);
+            for (let i = 0; i < nums.length; i++) {
+                totalFrames += (i === 0 || nums[i] !== nums[i - 1] + 1) ? 2 : 1;
+            }
+        });
+
+        let totalBeams = 0;
+        let totalPallets = 0;
+        const allRowIds = new Set();
+        racks.forEach(r => {
+            allRowIds.add(r.rowKey);
+            const eff = getEffectiveBayProps(r, effP);
+            if (!r.isFloor) {
+                const beamLvls = Math.max(0, eff.levels - 1 - eff.tunnel);
+                totalBeams += beamLvls * 2;
+            }
+            totalPallets += eff.activeLevels * eff.palletsPerBay;
+        });
+        return { racks, rowsMeta, rowCount: allRowIds.size, totalBays: racks.length, totalFrames, totalBeams, totalPallets };
+    }
             if (firstBayPos !== null) {
                 rowsMeta.push({ rowCode, x: firstBayPos.x, y: firstBayPos.y, h: p.rackDepth, rotated: isVertical });
             }
@@ -2076,7 +2140,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
 
             const eff = getEffectiveBayProps(r, p);
             const isSel = selectedSecObj && selectedSecObj.key === r.key;
-            ctx.fillStyle = isSel ? '#7c3aed' : (isDraggedRow ? '#0284c7' : (eff.tunnel > 0 ? '#0d9488' : (eff.hasOverride ? '#4f46e5' : (r.type === 'single' ? '#3b82f6' : '#1d4ed8'))));
+            ctx.fillStyle = isSel ? '#7c3aed' : (isDraggedRow ? '#0284c7' : (r.isFloor ? '#d97706' : (eff.tunnel > 0 ? '#0d9488' : (eff.hasOverride ? '#4f46e5' : (r.type === 'single' ? '#3b82f6' : '#1d4ed8')))));
             ctx.fillRect(rx, ry, rw, rh);
             ctx.strokeStyle = (isDraggedRow || isSel) ? '#facc15' : '#ffffff';
             ctx.lineWidth = (isDraggedRow || isSel) ? 1.8 : Math.max(0.5, scale * 0.04);
@@ -2329,20 +2393,24 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             const eff = getEffectiveBayProps(r, p);
             const bayTotalH = eff.levels * eff.levelHeight + 0.3;
             const rx = r.x - cx, rz = r.y - cz, isRot = r.rotated;
-            [[rx + postW / 2, rz + postW / 2], [rx + r.w - postW / 2, rz + postW / 2], [rx + postW / 2, rz + r.h - postW / 2], [rx + r.w - postW / 2, rz + r.h - postW / 2]].forEach(([px, pz]) => {
-                postsList.push({ x: px, y: bayTotalH / 2, z: pz, h: bayTotalH });
-            });
+            if (!r.isFloor) {
+                [[rx + postW / 2, rz + postW / 2], [rx + r.w - postW / 2, rz + postW / 2], [rx + postW / 2, rz + r.h - postW / 2], [rx + r.w - postW / 2, rz + r.h - postW / 2]].forEach(([px, pz]) => {
+                    postsList.push({ x: px, y: bayTotalH / 2, z: pz, h: bayTotalH });
+                });
+            }
             for (let lvl = eff.tunnel; lvl < eff.levels; lvl++) {
                 const yBeam = lvl * eff.levelHeight + 0.12 + beamH / 2;
-                if (!isRot) {
-                    beamsHList.push({ x: rx + r.w / 2, y: yBeam, z: rz + postW / 2, w: r.w });
-                    beamsHList.push({ x: rx + r.w / 2, y: yBeam, z: rz + r.h - postW / 2, w: r.w });
-                } else {
-                    beamsVList.push({ x: rx + postW / 2, y: yBeam, z: rz + r.h / 2, d: r.h });
-                    beamsVList.push({ x: rx + r.w - postW / 2, y: yBeam, z: rz + r.h / 2, d: r.h });
+                if (!r.isFloor) {
+                    if (!isRot) {
+                        beamsHList.push({ x: rx + r.w / 2, y: yBeam, z: rz + postW / 2, w: r.w });
+                        beamsHList.push({ x: rx + r.w / 2, y: yBeam, z: rz + r.h - postW / 2, w: r.w });
+                    } else {
+                        beamsVList.push({ x: rx + postW / 2, y: yBeam, z: rz + r.h / 2, d: r.h });
+                        beamsVList.push({ x: rx + r.w - postW / 2, y: yBeam, z: rz + r.h / 2, d: r.h });
+                    }
                 }
                 const slots = eff.palletsPerBay, cargoH = eff.levelHeight * 0.62;
-                const yPal = (lvl === 0) ? (0.01 + palH / 2) : (yBeam + beamH / 2 + palH / 2);
+                const yPal = r.isFloor ? (lvl * eff.levelHeight + 0.01 + palH / 2) : ((lvl === 0) ? (0.01 + palH / 2) : (yBeam + beamH / 2 + palH / 2));
                 for (let s = 0; s < slots; s++) {
                     if (!isSlotOccupied(r.rowIdx, r.bayNum, lvl, s, p.fillRate)) continue;
                     let px, pz, pw, pd;
