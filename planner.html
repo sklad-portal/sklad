@@ -2290,20 +2290,41 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         addInstanced(palsList, new THREE.BoxGeometry(1, palH, 1), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 }), (d, it) => d.scale.set(it.w, 1, it.d));
         /* Цвет товара на паллетах: 0xd4a373 (гофрокартон). Можешь заменить на любой HEX-код (например, 0x38bdf8 — голубой, 0xfacc15 — жёлтый) */
         addInstanced(cargosList, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.65 }), (d, it) => d.scale.set(it.w, it.h, it.d));
-      if (p.showLabels && active.rowsMeta) {
-          active.rowsMeta.forEach(m => {
-              const firstRack = active.racks.find(r => r.rowCode === m.rowCode);
-              const eff = firstRack ? getEffectiveBayProps(firstRack, p) : { levels: p.levels, levelHeight: p.levelHeight };
-              const labelY = (eff.levels * eff.levelHeight) * 0.65;
-              const badge = makeFloorLabel3D(m.rowCode, '#dc2626', '#ffffff', '#ffffff', 0.85, true);
-              if (m.rotated) {
-                  badge.position.set(m.x + m.h / 2 - cx, labelY, m.y - cz - 0.35);
-              } else {
-                  badge.position.set(m.x - cx - 0.35, labelY, m.y + m.h / 2 - cz);
-              }
-              tWorldGroup.add(badge);
-          });
-      }
+        if (p.showLabels && active.rowsMeta) {
+            active.rowsMeta.forEach(m => {
+                const firstRack = active.racks.find(r => r.rowCode === m.rowCode);
+                const eff = firstRack ? getEffectiveBayProps(firstRack, p) : { levels: p.levels, levelHeight: p.levelHeight };
+                const labelY = (eff.levels * eff.levelHeight) * 0.78;
+                const badgeW = Math.max(0.65, Math.min(1.15, m.h * 0.88));
+                const badgeH = badgeW * 0.58;
+
+                const cvs = document.createElement('canvas');
+                const ctx2 = cvs.getContext('2d');
+                cvs.width = 160; cvs.height = 96;
+                ctx2.fillStyle = '#dc2626';
+                ctx2.fillRect(0, 0, 160, 96);
+                ctx2.strokeStyle = '#ffffff';
+                ctx2.lineWidth = 8;
+                ctx2.strokeRect(4, 4, 152, 88);
+                ctx2.fillStyle = '#ffffff';
+                ctx2.font = 'bold 46px system-ui, sans-serif';
+                ctx2.textAlign = 'center';
+                ctx2.textBaseline = 'middle';
+                ctx2.fillText(m.rowCode, 80, 50);
+
+                const tex = new THREE.CanvasTexture(cvs);
+                const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+                const mesh = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
+
+                if (m.rotated) {
+                    mesh.position.set(m.x + m.h / 2 - cx, labelY, m.y - cz - 0.04);
+                } else {
+                    mesh.rotation.y = -Math.PI / 2;
+                    mesh.position.set(m.x - cx - 0.04, labelY, m.y + m.h / 2 - cz);
+                }
+                tWorldGroup.add(mesh);
+            });
+        }
         if (p.showWalls3d) {
             const wh = p.wallHeight;
             const wallMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
