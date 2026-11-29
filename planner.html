@@ -2518,8 +2518,6 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
                     }
                 }
             });
-        }
-    }
             rulers.forEach(rl => { addDimLine3D(tWorldGroup, rl.x1 - cx, rl.y1 - cz, rl.x2 - cx, rl.y2 - cz, Math.hypot(rl.x2 - rl.x1, rl.y2 - rl.y1), 0x7c3aed, '#f5f3ff', '#c4b5fd', '#5b21b6'); });
         tRenderer.render(tScene, tCamera);
     }
