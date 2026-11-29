@@ -2316,12 +2316,13 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
                 const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
                 const mesh = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
 
-                if (m.rotated) {
-                    mesh.position.set(m.x + m.h / 2 - cx, labelY, m.y - cz - 0.04);
-                } else {
-                    mesh.rotation.y = -Math.PI / 2;
-                    mesh.position.set(m.x - cx - 0.04, labelY, m.y + m.h / 2 - cz);
-                }
+             if (m.rotated) {
+                 mesh.rotation.y = Math.PI;
+                 mesh.position.set(m.x + m.h / 2 - cx, labelY, m.y - cz - 0.04);
+             } else {
+                 mesh.rotation.y = -Math.PI / 2;
+                 mesh.position.set(m.x - cx - 0.04, labelY, m.y + m.h / 2 - cz);
+             }
                 tWorldGroup.add(mesh);
             });
         }
