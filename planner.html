@@ -1097,8 +1097,8 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
     function calculateLayout(dimX, dimY, p, roomList, pillarList, gateRects, isVertical) {
         if (!racksEnabled) return { racks: [], rowsMeta: [], rowCount: 0, totalBays: 0, totalFrames: 0, totalBeams: 0, totalPallets: 0 };
 
-        const whLength = isVertical ? dimY : dimX;
-        const whWidth = isVertical ? dimX : dimY;
+        const realW = parseFloat(document.getElementById('whLength').value) || 48;
+        const realH = parseFloat(document.getElementById('whWidth').value) || 24;
         const storageMode = document.getElementById('storageMode') ? document.getElementById('storageMode').value : 'rack';
 
         const floorP = {
@@ -1111,8 +1111,8 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             palletsPerBay: 1
         };
 
-        const x0 = p.aisleStart, x1 = whLength - p.aisleEnd;
-        const y0 = p.wallClearance, y1 = whWidth - p.wallClearance;
+        const x0 = p.aisleStart, x1 = realW - p.aisleEnd;
+        const y0 = p.wallClearance, y1 = realH - p.wallClearance;
         let racks = [], rowsMeta = [];
 
         if (storageMode === 'rack') {
@@ -1123,21 +1123,19 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             racks = res.racks; rowsMeta = res.rowsMeta;
         } else {
             const axis = document.getElementById('mixedAxis') ? document.getElementById('mixedAxis').value : 'x';
-            const splitPos = parseFloat(document.getElementById('mixedSplitPos').value) || (whLength / 2);
+            const splitPos = parseFloat(document.getElementById('mixedSplitPos').value) || (axis === 'x' ? realW / 2 : realH / 2);
             if (axis === 'x') {
-                const sx = Math.max(x0, Math.min(x1, splitPos));
-                const rPart = buildZoneBlock(x0, y0, sx - 0.5, y1, p, false, isVertical, roomList, pillarList, gateRects, 0);
-                const fPart = buildZoneBlock(sx + 0.5, y0, x1, y1, floorP, true, isVertical, roomList, pillarList, gateRects, rPart.nextRowIdx);
+                const sx = Math.max(x0 + 1, Math.min(x1 - 1, splitPos));
+                const rPart = buildZoneBlock(x0, y0, sx - 0.3, y1, p, false, isVertical, roomList, pillarList, gateRects, 0);
+                const fPart = buildZoneBlock(sx + 0.3, y0, x1, y1, floorP, true, isVertical, roomList, pillarList, gateRects, rPart.nextRowIdx);
                 racks = [...rPart.racks, ...fPart.racks]; rowsMeta = [...rPart.rowsMeta, ...fPart.rowsMeta];
             } else {
-                const sy = Math.max(y0, Math.min(y1, splitPos));
-                const rPart = buildZoneBlock(x0, y0, x1, sy - 0.5, p, false, isVertical, roomList, pillarList, gateRects, 0);
-                const fPart = buildZoneBlock(x0, sy + 0.5, x1, y1, floorP, true, isVertical, roomList, pillarList, gateRects, rPart.nextRowIdx);
+                const sy = Math.max(y0 + 1, Math.min(y1 - 1, splitPos));
+                const rPart = buildZoneBlock(x0, y0, x1, sy - 0.3, p, false, isVertical, roomList, pillarList, gateRects, 0);
+                const fPart = buildZoneBlock(x0, sy + 0.3, x1, y1, floorP, true, isVertical, roomList, pillarList, gateRects, rPart.nextRowIdx);
                 racks = [...rPart.racks, ...fPart.racks]; rowsMeta = [...rPart.rowsMeta, ...fPart.rowsMeta];
             }
         }
-
-        let totalFrames = 0;
         const byRow = {};
         racks.forEach(r => {
             if (!r.isFloor) {
@@ -1992,7 +1990,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         const groups = {};
         racks.forEach(r => {
             if (!groups[r.rowKey]) {
-                groups[r.rowKey] = { rotated: r.rotated, minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h };
+                groups[r.rowKey] = { rotated: r.rotated, isFloor: Boolean(r.isFloor), minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h };
             } else {
                 const g = groups[r.rowKey];
                 g.minX = Math.min(g.minX, r.x); g.maxX = Math.max(g.maxX, r.x + r.w);
@@ -2000,8 +1998,9 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             }
         });
 
-        const list = Object.values(groups);
-        if (list.length >= 2) {
+        [false, true].forEach(floorFlag => {
+            const list = Object.values(groups).filter(g => g.isFloor === floorFlag);
+            if (list.length < 2) return;
             const isVert = list[0].rotated;
             list.sort((a, b) => isVert ? (a.minX - b.minX) : (a.minY - b.minY));
 
@@ -2020,8 +2019,9 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
                     drawDimBadge(ctx, ox + cur.maxX * scale, midY, ox + nxt.minX * scale, midY, gap, true, '#e11d48', '#fda4af', '#be123c');
                 }
             }
-        }
+        });
         ctx.restore();
+
     }
     /* === ОТРИСОВКА 2D-ПЛАНА === */
     function draw2D() {
@@ -2495,11 +2495,12 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
 
             const groups = {};
             racks.forEach(r => {
-                if (!groups[r.rowKey]) groups[r.rowKey] = { rotated: r.rotated, minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h };
+                if (!groups[r.rowKey]) groups[r.rowKey] = { rotated: r.rotated, isFloor: Boolean(r.isFloor), minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h };
                 else { const g = groups[r.rowKey]; g.minX = Math.min(g.minX, r.x); g.maxX = Math.max(g.maxX, r.x + r.w); g.minY = Math.min(g.minY, r.y); g.maxY = Math.max(g.maxY, r.y + r.h); }
             });
-            const list = Object.values(groups);
-            if (list.length >= 2) {
+            [false, true].forEach(floorFlag => {
+                const list = Object.values(groups).filter(g => g.isFloor === floorFlag);
+                if (list.length < 2) return;
                 const isVert = list[0].rotated;
                 list.sort((a, b) => isVert ? (a.minX - b.minX) : (a.minY - b.minY));
                 for (let i = 0; i < list.length - 1; i++) {
@@ -2515,10 +2516,8 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
                         addDimLine3D(tWorldGroup, cur.maxX - cx, midZ, nxt.minX - cx, midZ, gap, 0xe11d48, '#ffffff', '#fda4af', '#be123c');
                     }
                 }
-            }
+            });
         }
-        rulers.forEach(rl => { addDimLine3D(tWorldGroup, rl.x1 - cx, rl.y1 - cz, rl.x2 - cx, rl.y2 - cz, Math.hypot(rl.x2 - rl.x1, rl.y2 - rl.y1), 0x7c3aed, '#f5f3ff', '#c4b5fd', '#5b21b6'); });
-        tRenderer.render(tScene, tCamera);
     }
     const skipAutoBind = ['authPassInput', 'roomName', 'roomW', 'roomH', 'roomColor', 'gateWall', 'gatePos', 'gateW', 'gateClear', 'colStepX', 'colStepY', 'palletPreset', 'techPreset', 'jsonFileInput', 'ovLevels', 'ovLevelH', 'ovPalType', 'ovTunnel', 'portalCategory', 'roomStorageType', 'roomAst'];
     document.querySelectorAll('input, select').forEach(el => {
