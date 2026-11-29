@@ -430,13 +430,17 @@
                 <!-- Индикатор контроля высоты Z -->
                 <div id="heightCheckBox" class="alert-box alert-ok">Высота стеллажа в норме</div>
 
-                <div class="inp">
-                    <label>Ориентация рядов</label>
-                    <select id="orientation">
-                        <option value="auto">Авто (макс. паллет)</option>
-                        <option value="horizontal">Вдоль длины (по X)</option>
-                        <option value="vertical">Поперек (по Y)</option>
-                    </select>
+                <div class="g3" style="grid-template-columns: 1.4fr 0.8fr 1fr;">
+                    <div class="inp">
+                        <label>Ориентация рядов</label>
+                        <select id="orientation">
+                            <option value="auto">Авто (макс. паллет)</option>
+                            <option value="horizontal">Вдоль длины (по X)</option>
+                            <option value="vertical">Поперек (по Y)</option>
+                        </select>
+                    </div>
+                    <div class="inp"><label>Префикс ряда</label><input type="text" id="rowPrefix" value="Р" maxlength="8" placeholder="Напр. A-"></div>
+                    <div class="inp"><label>Ср. объём (м³)</label><input type="number" id="palletVolume" value="1.2" min="0.1" max="10" step="0.1"></div>
                 </div>
                 <hr class="sub-divider">
                 <div class="g2">
@@ -546,6 +550,7 @@
         <div class="stats-box">
             <div class="s-row"><span>Рядов / Секций:</span><strong id="statRowsBays">0 / 0</strong></div>
             <div class="s-row"><span>Стойки (рамы) / Балки:</span><strong id="statFramesBeams">0 / 0</strong></div>
+            <div class="s-row"><span>Объём хранения (м³):</span><strong id="statVolumeM3">0 м³</strong></div>
             <div class="s-row"><span>Полезн. площадь / Плотность:</span><strong id="statEfficiency">0% / 0 п/м²</strong></div>
             <div class="s-row"><span>Площадь / Плотность (+ Ast):</span><strong id="statEfficiencyAst">0% / 0 п/м²</strong></div>
             <div class="s-row budget"><span>Ориентировочный бюджет:</span><span id="statBudget">0 ₽</span></div>
@@ -983,7 +988,8 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
 
         const addRow = (y, type) => {
             rowIdx++;
-            const rowCode = `Р${rowIdx}`;
+            const pref = (document.getElementById('rowPrefix') ? document.getElementById('rowPrefix').value : 'Р').trim();
+            const rowCode = `${pref}${rowIdx}`;
             const rowKey = `${isVertical ? 'V' : 'H'}_${rowIdx}`;
             const rShift = rowShifts[rowKey] || { x: 0, y: 0 };
             let bayNum = 0;
@@ -1145,6 +1151,9 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         document.getElementById('rulerCount').textContent = rulers.length;
         document.getElementById('statRowsBays').textContent = `${active.rowCount} / ${active.totalBays}`;
         document.getElementById('statFramesBeams').textContent = `${active.totalFrames} шт / ${active.totalBeams} шт`;
+        const palletVolume = parseFloat(document.getElementById('palletVolume').value) || 0;
+        const totalVolumeM3 = Number((active.totalPallets * palletVolume).toFixed(1));
+        document.getElementById('statVolumeM3').textContent = `${totalVolumeM3.toLocaleString('ru-RU')} м³`;
         document.getElementById('statEfficiency').textContent = `${effPct}% / ${density} п/м²`;
         document.getElementById('statEfficiencyAst').textContent = `${effPctAst}% / ${densityAst} п/м²`;
         document.getElementById('statBudget').textContent = `${totalBudget.toLocaleString('ru-RU')} ₽`;
@@ -1152,7 +1161,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
 
         lastState = {
             whTitle, whLength, whWidth, p, active, rooms, pillars, gates, gateRects,
-            effPct, density, effPctAst, densityAst, totalBudget, equipCost, installCost, installMode, installVal
+            palletVolume, totalVolumeM3, effPct, density, effPctAst, densityAst, totalBudget, equipCost, installCost, installMode, installVal
         };
         if (!skipHistory) pushHistory();
         if (currentView === '2d') draw2D(); else draw3D();
@@ -1287,6 +1296,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
                     <tr><td>Полезная площадь / Плотность (чистая)</td><td><b>${effPct}% / ${density} паллет/м²</b></td></tr>
                     <tr><td>Площадь / Плотность с учётом Ast (+ Ast)</td><td><b>${effPctAst}% / ${densityAst} паллет/м²</b></td></tr>
                     <tr><td>В том числе монтаж</td><td><b>${installStr}</b></td></tr>
+                    <tr><td>Средний объём на паллете / Общий объём хранения</td><td><b>${lastState.palletVolume} м³ / ${lastState.totalVolumeM3.toLocaleString('ru-RU')} м³</b></td></tr>
                     <tr><td>Итоговая вместимость / Ориентировочный бюджет</td><td><b>${active.totalPallets.toLocaleString('ru-RU')} паллет / ${totalBudget.toLocaleString('ru-RU')} ₽</b></td></tr>
                 </table>
                 <table>
@@ -1420,6 +1430,8 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             ['Длина траверсы', p.bayLength, 'м'],
             ['Количество ярусов хранения (вкл. пол)', p.levels, 'ярус'],
             ['Всего паллетомест', active.totalPallets, 'п/м'],
+            ['Средний объём на паллете', lastState.palletVolume, 'м³'],
+            ['Общий объём хранения склада', lastState.totalVolumeM3, 'м³'],
             ['Стоимость монтажа', Math.round(installCost), installMode === 'pct' ? `руб. (${installVal}%)` : 'руб. (фикс.)'],
             ['Ориентировочный бюджет проекта', totalBudget, 'руб.'],
             ['Несущие колонны (0.6x0.6 м)', pillars.length, 'шт'],
@@ -2278,7 +2290,20 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         addInstanced(palsList, new THREE.BoxGeometry(1, palH, 1), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 }), (d, it) => d.scale.set(it.w, 1, it.d));
         /* Цвет товара на паллетах: 0xd4a373 (гофрокартон). Можешь заменить на любой HEX-код (например, 0x38bdf8 — голубой, 0xfacc15 — жёлтый) */
         addInstanced(cargosList, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.65 }), (d, it) => d.scale.set(it.w, it.h, it.d));
-
+      if (p.showLabels && active.rowsMeta) {
+          active.rowsMeta.forEach(m => {
+              const firstRack = active.racks.find(r => r.rowCode === m.rowCode);
+              const eff = firstRack ? getEffectiveBayProps(firstRack, p) : { levels: p.levels, levelHeight: p.levelHeight };
+              const labelY = (eff.levels * eff.levelHeight) * 0.65;
+              const badge = makeFloorLabel3D(m.rowCode, '#dc2626', '#ffffff', '#ffffff', 0.85, true);
+              if (m.rotated) {
+                  badge.position.set(m.x + m.h / 2 - cx, labelY, m.y - cz - 0.35);
+              } else {
+                  badge.position.set(m.x - cx - 0.35, labelY, m.y + m.h / 2 - cz);
+              }
+              tWorldGroup.add(badge);
+          });
+      }
         if (p.showWalls3d) {
             const wh = p.wallHeight;
             const wallMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
