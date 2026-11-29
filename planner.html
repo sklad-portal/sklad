@@ -1160,42 +1160,6 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         });
         return { racks, rowsMeta, rowCount: allRowIds.size, totalBays: racks.length, totalFrames, totalBeams, totalPallets };
     }
-            if (firstBayPos !== null) {
-                rowsMeta.push({ rowCode, x: firstBayPos.x, y: firstBayPos.y, h: p.rackDepth, rotated: isVertical });
-            }
-        };
-
-        if (currentY + p.rackDepth <= maxY) { addRow(currentY, 'single'); currentY += p.rackDepth + p.aisleWidth; }
-        const dblW = 2 * p.rackDepth + 0.1;
-        while (currentY + dblW + p.aisleWidth + p.rackDepth <= maxY) {
-            addRow(currentY, 'double'); currentY += p.rackDepth + 0.1;
-            addRow(currentY, 'double'); currentY += p.rackDepth + p.aisleWidth;
-        }
-        if (currentY + p.rackDepth <= maxY) addRow(currentY, 'single');
-
-        let totalFrames = 0;
-        const byRow = {};
-        racks.forEach(r => {
-            if (!byRow[r.rowIdx]) byRow[r.rowIdx] = [];
-            byRow[r.rowIdx].push(r.bayNum);
-        });
-        Object.values(byRow).forEach(nums => {
-            nums.sort((a, b) => a - b);
-            for (let i = 0; i < nums.length; i++) {
-                totalFrames += (i === 0 || nums[i] !== nums[i - 1] + 1) ? 2 : 1;
-            }
-        });
-
-        let totalBeams = 0;
-        let totalPallets = 0;
-        racks.forEach(r => {
-            const eff = getEffectiveBayProps(r, p);
-            const beamLvls = Math.max(0, eff.levels - 1 - eff.tunnel);
-            totalBeams += beamLvls * 2;
-            totalPallets += eff.activeLevels * eff.palletsPerBay;
-        });
-        return { racks, rowsMeta, rowCount: Object.keys(byRow).length, totalBays: racks.length, totalFrames, totalBeams, totalPallets };
-    }
     /* === ОБНОВЛЕНИЕ ВСЕХ РАСЧЁТОВ, ПЛОЩАДИ (+ AST) И БЮДЖЕТА (% ИЛИ ₽) === */
     function updatePlanner(skipHistory = false) {
         const whTitle = getWhTitle();
