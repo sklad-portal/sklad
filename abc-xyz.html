@@ -314,7 +314,12 @@
         if (!file) return;
         const reader = new FileReader();
         reader.onload = function(evt) {
-            const lines = evt.target.result.split(/\r?\n/).filter(l => l.trim() !== '');
+            const buf = new Uint8Array(evt.target.result);
+            let text = new TextDecoder('utf-8').decode(buf);
+            if (text.includes('\uFFFD')) {
+                text = new TextDecoder('windows-1251').decode(buf);
+            }
+            const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
             if (lines.length < 2) return alert('Файл пустой.');
             const parsed = [];
             for (let i = 1; i < lines.length; i++) {
@@ -328,14 +333,14 @@
                 const logGroup = cols[4] || 'Без группы';
                 parsed.push({ ns, unit, sumQty, cntPicks, logGroup });
             }
-            if (parsed.length === 0) return alert('Не удалось прочитать строки. Сохраните таблицу из Excel в формат CSV (разделители - запятые).');
+            if (parsed.length === 0) return alert('Не удалось прочитать строки.');
             allRawItems = parsed;
             currentFilter = 'ALL';
             populateLogGroups();
             recalcCurrent();
             e.target.value = '';
         };
-        reader.readAsText(file, 'UTF-8');
+        reader.readAsArrayBuffer(file);
     }
 
     function exportAbcCSV() {
