@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ABC-XYZ Анализатор товарной матрицы</title>
+    <script src="https://cloudflare.com"></script>
     <style>
         :root {
             --bg: #f1f5f9; --panel: #ffffff; --primary: #2563eb; --success: #16a34a;
@@ -34,15 +35,12 @@
         .btn-green { background: var(--success); }
         .thresholds { display: flex; gap: 12px; align-items: center; font-size: 12px; color: var(--muted); }
         .thresholds input { width: 54px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 5px; font-weight: 700; text-align: center; }
-
         .grid-main { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; }
         .card { background: var(--panel); border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
         .card-title { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }
-
-        /* Матрица 3x3 */
         .matrix { display: grid; grid-template-columns: 40px repeat(3, 1fr); gap: 8px; align-items: stretch; }
         .m-head { font-size: 11px; font-weight: 800; text-align: center; color: var(--muted); padding: 4px; }
-        .m-row-lbl { display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; color: var(--muted); }
+        .m-row-lbl { display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; color: var(--muted); text-align: center; }
         .cell {
             border-radius: 9px; padding: 10px; border: 1px solid rgba(0,0,0,0.08); cursor: pointer;
             transition: 0.15s; display: flex; flex-direction: column; gap: 4px;
@@ -55,11 +53,9 @@
         .c-top { display: flex; justify-content: space-between; font-weight: 800; font-size: 13px; }
         .c-stat { font-size: 11px; color: #334155; }
         .c-zone { font-size: 10px; font-weight: 700; color: #0f172a; margin-top: 2px; }
-
         .zone-cards { display: flex; flex-direction: column; gap: 8px; }
         .z-box { border-left: 4px solid var(--primary); background: #f8fafc; padding: 10px 12px; border-radius: 6px; font-size: 12px; }
         .z-box strong { display: block; margin-bottom: 2px; font-size: 13px; }
-
         .table-wrap { overflow-x: auto; max-height: 380px; border: 1px solid #e2e8f0; border-radius: 8px; }
         table { width: 100%; border-collapse: collapse; font-size: 12px; }
         th { position: sticky; top: 0; background: #f8fafc; text-align: left; padding: 8px 10px; border-bottom: 1px solid #cbd5e1; font-size: 11px; color: var(--muted); }
@@ -81,8 +77,8 @@
     <div class="toolbar">
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <button class="btn btn-outline" onclick="downloadAbcTemplate()">📥 Шаблон CSV</button>
-            <button class="btn" onclick="document.getElementById('abcFile').click()">📂 Загрузить выгрузку 1С (CSV)</button>
-            <input type="file" id="abcFile" accept=".csv,.txt" style="display:none;" onchange="handleAbcUpload(event)">
+            <button class="btn" onclick="document.getElementById('abcFile').click()">📂 Загрузить Excel / CSV из 1С</button>
+            <input type="file" id="abcFile" accept=".xlsx,.xls,.csv,.txt" style="display:none;" onchange="handleAbcUpload(event)">
             <button class="btn btn-outline" onclick="loadDemoData()">🔄 Демо-база</button>
             <div style="display:flex; align-items:center; gap:6px; background:#eff6ff; padding:4px 10px; border-radius:7px; border:1px solid #bfdbfe;">
                 <span style="font-size:12px; font-weight:700; color:#1d4ed8;">Лог. группа:</span>
@@ -103,7 +99,6 @@
             <div class="card-title">Матрица ABC (Частота отборов) × ABC (Сумма отбора в шт.)</div>
             <div class="matrix" id="matrixGrid"></div>
         </div>
-
         <div class="card">
             <div class="card-title">Рекомендации по зонированию (Slotting)</div>
             <div class="zone-cards" id="zoneSummary"></div>
@@ -116,14 +111,9 @@
             <table>
                 <thead>
                     <tr>
-                        <th>НС (Код)</th>
-                        <th>Мин. ед.</th>
-                        <th>Лог. группа</th>
-                        <th>Кол-во отборов (заданий)</th>
-                        <th>Сумма отбора (шт)</th>
-                        <th>Доля отборов %</th>
-                        <th>Группа</th>
-                        <th>Рекомендуемая зона размещения</th>
+                        <th>НС (Код)</th><th>Мин. ед.</th><th>Лог. группа</th>
+                        <th>Кол-во отборов (заданий)</th><th>Сумма отбора (шт)</th>
+                        <th>Доля отборов %</th><th>Группа</th><th>Рекомендуемая зона размещения</th>
                     </tr>
                 </thead>
                 <tbody id="abcTbody"></tbody>
@@ -209,7 +199,6 @@
 
         const thrA = parseFloat(document.getElementById('thrA').value) || 80;
         const thrB = parseFloat(document.getElementById('thrB').value) || 95;
-
         const picksMap = calcSingleAxisABC(subset, 'cntPicks', thrA, thrB);
         const qtyMap = calcSingleAxisABC(subset, 'sumQty', thrA, thrB);
 
@@ -217,8 +206,7 @@
             const pInfo = picksMap[it._uid];
             const qInfo = qtyMap[it._uid];
             const group = pInfo.grade + qInfo.grade;
-            const rule = ZONE_RULES[group];
-            return { ...it, picksCum: pInfo.cum, qtyCum: qInfo.cum, group, zone: rule.zone };
+            return { ...it, picksCum: pInfo.cum, qtyCum: qInfo.cum, group, zone: ZONE_RULES[group].zone };
         }).sort((a, b) => b.cntPicks - a.cntPicks || b.sumQty - a.sumQty);
 
         document.getElementById('cntAll').textContent = analyzedItems.length;
@@ -229,7 +217,6 @@
     function renderMatrix() {
         const grid = document.getElementById('matrixGrid');
         let html = `<div></div><div class="m-head">A (Штуки: до 80%)</div><div class="m-head">B (Штуки: 80–95%)</div><div class="m-head">C (Штуки: &gt;95%)</div>`;
-
         ['A', 'B', 'C'].forEach(row => {
             html += `<div class="m-row-lbl">${row}<br><span style="font-size:9px;font-weight:500;">отб.</span></div>`;
             ['A', 'B', 'C'].forEach(col => {
@@ -253,7 +240,6 @@
         const gold = analyzedItems.filter(i => ['AA', 'AB', 'AC'].includes(i.group)).length;
         const mid = analyzedItems.filter(i => ['BA', 'BB', 'BC'].includes(i.group)).length;
         const far = analyzedItems.filter(i => ['CA', 'CB', 'CC'].includes(i.group)).length;
-
         document.getElementById('zoneSummary').innerHTML = `
             <div class="z-box" style="border-color:#16a34a;">
                 <strong>🟢 Золотая зона у ворот отгрузки (${gold} поз.)</strong>
@@ -266,8 +252,7 @@
             <div class="z-box" style="border-color:#f59e0b;">
                 <strong>🟠 Верхние ярусы и дальние ряды (${far} поз.)</strong>
                 Сегменты <b>CA, CB, CC</b> — редкие обращения (менее 5% заданий). Перенести на верхние ярусы или в глубину склада.
-            </div>
-        `;
+            </div>`;
     }
 
     function filterGroup(g) {
@@ -291,8 +276,7 @@
                 <td>${it.picksCum.toFixed(1)}%</td>
                 <td><span class="badge" style="background:${ZONE_RULES[it.group].color};">${it.group}</span></td>
                 <td>${it.zone}</td>
-            </tr>
-        `).join('');
+            </tr>`).join('');
     }
 
     function downloadAbcTemplate() {
@@ -315,25 +299,32 @@
         const reader = new FileReader();
         reader.onload = function(evt) {
             const buf = new Uint8Array(evt.target.result);
-            let text = new TextDecoder('utf-8').decode(buf);
-            if (text.includes('\uFFFD')) {
-                text = new TextDecoder('windows-1251').decode(buf);
+            let rows = [];
+            if (typeof XLSX !== 'undefined' && ((buf[0] === 0x50 && buf[1] === 0x4B) || file.name.match(/\.xlsx?$/i))) {
+                const wb = XLSX.read(buf, { type: 'array' });
+                const ws = wb.Sheets[wb.SheetNames[0]];
+                rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+            } else {
+                let text = new TextDecoder('utf-8').decode(buf);
+                if (text.includes('\uFFFD')) text = new TextDecoder('windows-1251').decode(buf);
+                rows = text.split(/\r?\n/).filter(l => l.trim() !== '').map(line => {
+                    const sep = line.includes(';') ? ';' : (line.includes('\t') ? '\t' : ',');
+                    return line.split(sep).map(s => s.replace(/^"|"$/g, '').trim());
+                });
             }
-            const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
-            if (lines.length < 2) return alert('Файл пустой.');
+            if (rows.length < 2) return alert('Файл пустой.');
             const parsed = [];
-            for (let i = 1; i < lines.length; i++) {
-                const sep = lines[i].includes(';') ? ';' : (lines[i].includes('\t') ? '\t' : ',');
-                const cols = lines[i].split(sep).map(s => s.replace(/^"|"$/g, '').trim());
-                if (cols.length < 4) continue;
-                const ns = cols[0] || `NS-${i}`;
-                const unit = cols[1] || 'Штука(и)';
-                const sumQty = parseFloat((cols[2] || '0').replace(/\s+/g, '').replace(',', '.')) || 0;
-                const cntPicks = parseFloat((cols[3] || '0').replace(/\s+/g, '').replace(',', '.')) || 0;
-                const logGroup = cols[4] || 'Без группы';
+            for (let i = 1; i < rows.length; i++) {
+                const cols = rows[i];
+                if (!cols || cols.length < 4) continue;
+                const ns = String(cols[0] || '').trim() || `NS-${i}`;
+                const unit = String(cols[1] || 'Штука(и)').trim();
+                const sumQty = parseFloat(String(cols[2] || '0').replace(/\s+/g, '').replace(',', '.')) || 0;
+                const cntPicks = parseFloat(String(cols[3] || '0').replace(/\s+/g, '').replace(',', '.')) || 0;
+                const logGroup = String(cols[4] || 'Без группы').trim() || 'Без группы';
                 parsed.push({ ns, unit, sumQty, cntPicks, logGroup });
             }
-            if (parsed.length === 0) return alert('Не удалось прочитать строки.');
+            if (parsed.length === 0) return alert('Не удалось прочитать строки таблицы.');
             allRawItems = parsed;
             currentFilter = 'ALL';
             populateLogGroups();
