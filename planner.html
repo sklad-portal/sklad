@@ -489,13 +489,11 @@
                     <input type="number" id="roomW" value="6" min="1" step="0.5" title="Длина (м)">
                     <input type="number" id="roomH" value="8" min="1" step="0.5" title="Ширина (м)">
                 </div>
-                <div class="g3" style="grid-template-columns: 42px 1fr 1fr;">
-                    <input type="color" id="roomColor" value="#fde047" style="height: 27px; padding: 1px; border: 1px solid var(--border-light); border-radius: 5px; cursor: pointer;">
-                                    <div class="g2">
+                <div class="g2">
                     <div class="inp">
                         <label>Назначение зоны</label>
                         <select id="roomStorageType">
-                            <option value="none">🚫 Без хранения (Экспедиция / Отгрузка)</option>
+                            <option value="none">🚫 Без хранения (Экспедиция)</option>
                             <option value="floor">📦 Напольное хранение (свой AST)</option>
                             <option value="rack">🗄️ Стеллажное хранение (свой AST)</option>
                         </select>
@@ -505,6 +503,8 @@
                         <input type="number" id="roomAst" value="2.8" min="1.2" max="6.0" step="0.1">
                     </div>
                 </div>
+                <div class="g3" style="grid-template-columns: 42px 1fr 1fr;">
+                    <input type="color" id="roomColor" value="#fde047" style="height: 27px; padding: 1px; border: 1px solid var(--border-light); border-radius: 5px; cursor: pointer;">
                     <button class="btn" onclick="addRoom()">+ Зона</button>
                     <button class="btn btn-red" onclick="clearAllRooms()">Очистить все</button>
                 </div>
@@ -691,12 +691,14 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
     };
 
     function getEffectiveBayProps(r, p) {
-        const ov = rackOverrides[r.key] || rackOverrides[r.rowKey] || {};
-        const levels = ov.levels !== undefined ? ov.levels : p.levels;
-        const levelHeight = ov.levelHeight !== undefined ? ov.levelHeight : p.levelHeight;
-        const tunnel = ov.tunnel || 0;
-        const palType = ov.palType || 'default';
-        let palletsPerBay = p.palletsPerBay;
+     const ov = rackOverrides[r.key] || rackOverrides[r.rowKey] || {};
+     const baseLevels = r.customLevels !== undefined ? r.customLevels : p.levels;
+     const baseLevelH = r.customLevelH !== undefined ? r.customLevelH : p.levelHeight;
+     const levels = ov.levels !== undefined ? ov.levels : baseLevels;
+     const levelHeight = ov.levelHeight !== undefined ? ov.levelHeight : baseLevelH;
+     const tunnel = ov.tunnel || 0;
+     const palType = ov.palType || 'default';
+     let palletsPerBay = r.customPalletsPerBay !== undefined ? r.customPalletsPerBay : p.palletsPerBay;
         if (palType !== 'default' && PALLET_TYPES_MAP[palType]) {
             const baySpan = r.rotated ? r.h : r.w;
             palletsPerBay = Math.max(1, Math.floor((baySpan - 0.12) / (PALLET_TYPES_MAP[palType].w + 0.05)));
@@ -1011,6 +1013,47 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
     }
 
     /* === РАСЧЁТ РАСКЛАДКИ СТЕЛЛАЖЕЙ === */
+        function getFloorLevelsCount() {
+        const maxH = Math.max(0.5, parseFloat(document.getElementById('floorMaxH').value) || 3.2);
+        const palH = Math.max(0.3, parseFloat(document.getElementById('floorPalH').value) || 1.5);
+        return Math.max(1, Math.floor(maxH / palH));
+    }
+
+    function generateZoneSubStorage(rm, p, pillars, gateRects, startRowIdx) {
+        const isFloor = rm.storageType === 'floor';
+        const zAst = rm.zoneAst || (isFloor ? (parseFloat(document.getElementById('floorAst').value) || 2.8) : p.aisleWidth);
+        const zLevels = isFloor ? getFloorLevelsCount() : p.levels;
+        const zLevelH = isFloor ? (parseFloat(document.getElementById('floorPalH').value) || 1.5) : p.levelHeight;
+        const unitW = isFloor ? 0.85 : p.bayLength;
+        const unitD = isFloor ? 1.2 : p.rackDepth;
+        const zPalletsPerBay = isFloor ? 1 : p.palletsPerBay;
+
+        const racks = [], rowsMeta = [];
+        const pref = (document.getElementById('rowPrefix') ? document.getElementById('rowPrefix').value : 'Р').trim();
+        let rowIdx = startRowIdx, curY = rm.y + 0.25, isFirst = true;
+
+        while (true) {
+            const neededD = isFirst ? unitD : (unitD * 2);
+            if (curY + neededD > rm.y + rm.h - 0.24) break;
+            const subRows = isFirst ? [{ y: curY, d: unitD, type: 'single' }] : [{ y: curY, d: unitD, type: 'double' }, { y: curY + unitD, d: unitD, type: 'double' }];
+            subRows.forEach(sr => {
+                const rowKey = `z_${rm.id}_r_${rowIdx}`, rowCode = `${pref}${rowIdx}`;
+                let bayNum = 1, curX = rm.x + 0.25, minX = Infinity, maxX = -Infinity;
+                while (curX + unitW <= rm.x + rm.w - 0.24) {
+                    const key = `${rowKey}_b_${bayNum}`;
+                    if (!deletedKeys.has(key) && !intersectsObstacle(curX, sr.y, unitW, sr.d, [], pillars, gateRects)) {
+                        racks.push({ x: curX, y: sr.y, w: unitW, h: sr.d, key, rowKey, rowIdx, rowCode, bayNum, type: sr.type, rotated: false, isFloor, customLevels: zLevels, customLevelH: zLevelH, customPalletsPerBay: zPalletsPerBay });
+                        minX = Math.min(minX, curX); maxX = Math.max(maxX, curX + unitW);
+                    }
+                    curX += unitW; bayNum++;
+                }
+                if (minX !== Infinity) rowsMeta.push({ rowCode, x: minX, y: sr.y, h: sr.d, rotated: false });
+                rowIdx++;
+            });
+            curY += neededD + zAst; isFirst = false;
+        }
+        return { racks, rowsMeta, nextRowIdx: rowIdx };
+    }
     function calculateLayout(dimX, dimY, p, roomList, pillarList, gateRects, isVertical) {
         if (!racksEnabled) return { racks: [], rowsMeta: [], rowCount: 0, totalBays: 0, totalFrames: 0, totalBeams: 0, totalPallets: 0 };
 
