@@ -206,7 +206,7 @@
                     <div class="cell c-${g.toLowerCase()} ${activeCls}" onclick="filterGroup('${g}')">
                         <div class="c-top"><span>${g}</span><span>${items.length} SKU</span></div>
                         <div class="c-stat">Доля ассортимента: ${pct}%</div>
-                        <div class="c-zone">→ ${ZONE_RULES[g].zone.split('(')}</div>
+                        <div class="c-zone">→ ${ZONE_RULES[g].zone.split('(')[0].trim()}</div>
                     </div>`;
             });
         });
