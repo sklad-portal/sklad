@@ -237,7 +237,7 @@
                 const items = analyzedItems.filter(it => it.group === g);
                 const pct = analyzedItems.length ? ((items.length / analyzedItems.length) * 100).toFixed(0) : 0;
                 const activeCls = currentFilter === g ? 'active' : '';
-                const shortZone = ZONE_RULES[g].zone.split('(').trim();
+                const shortZone = ZONE_RULES[g].zone.split('(')[0].trim();
                 html += `
                     <div class="cell ${ZONE_RULES[g].cls} ${activeCls}" onclick="filterGroup('${g}')">
                         <div class="c-top"><span>${g}</span><span>${items.length} НС</span></div>
