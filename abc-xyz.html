@@ -138,8 +138,9 @@
         CC: { cls: 'c-cz', zone: 'Дальний угол / Верхний ярус (неликвид)', color: '#fee2e2', desc: 'Минимальная частота и минимальный объём. Вынести на самые дальние/верхние места хранения.' }
     };
 
-    function loadDemoData() {
-        allRawItems = [
+ function loadDemoData(force = false) {
+     if (!force && allRawItems.length > 0 && !confirm('Заменить загруженные данные тестовой демо-базой (15 строк)?')) return;
+     allRawItems = [
             { ns: 'NS-1759619', unit: 'Штука(и)', sumQty: 145, cntPicks: 68, logGroup: 'Габарит' },
             { ns: 'NS-1689550', unit: 'Штука(и)', sumQty: 112, cntPicks: 54, logGroup: 'Габарит' },
             { ns: 'NS-1337567', unit: 'Штука(и)', sumQty: 42, cntPicks: 49, logGroup: 'Габарит' },
@@ -338,7 +339,7 @@
         if (analyzedItems.length === 0) return;
         const txt = (v) => `="${String(v)}"`;
         const rows = [['НС', 'Мин. ед.', 'Лог. группа', 'Кол-во отборов (заданий)', 'Сумма отбора (шт)', 'Накопл. доля отборов %', 'Группа ABC', 'Рекомендуемая зона']];
-        analyzedItems.forEach(it => rows.push([txt(it.ns), txt(it.unit), txt(it.logGroup), it.cntPicks, it.sumQty, it.picksCum.toFixed(1), it.group, txt(it.zone)]));
+        analyzedItems.forEach(it => rows.push([txt(it.ns), txt(it.unit), txt(it.logGroup), it.cntPicks, it.sumQty, it.picksCum.toFixed(1).replace('.', ',') + '%', it.group, txt(it.zone)]));
         const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
@@ -346,7 +347,7 @@
         a.click();
     }
 
-    loadDemoData();
+    loadDemoData(true);
 </script>
 </body>
 </html>
