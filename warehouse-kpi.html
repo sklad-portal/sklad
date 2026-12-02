@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KPI склада — Управленческий дашборд эффективности</title>
+    <title>KPI склада — Аналитика сети, тренды и SLA</title>
+    <script src="https://cloudflare.com"></script>
     <style>
         :root {
             --bg: #f1f5f9; --panel: #ffffff; --primary: #2563eb; --success: #16a34a;
@@ -21,38 +22,42 @@
         }
         .back-btn:hover { background: #e2e8f0; }
         .topbar h1 { font-size: 16px; font-weight: 800; }
-        .wrap { max-width: 1280px; margin: 18px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 16px; }
+        .wrap { max-width: 1300px; margin: 18px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 16px; }
         .toolbar {
             background: var(--panel); border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px;
-            display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+            display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
         }
-        .ctrl-group { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 12px; font-weight: 600; color: var(--muted); }
-        select, input[type="number"], input[type="text"] {
-            padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; font-weight: 700; color: var(--text); background: #fff;
+        .tabs { display: flex; gap: 6px; background: #e2e8f0; padding: 3px; border-radius: 8px; }
+        .tab-btn {
+            border: none; background: transparent; padding: 6px 13px; border-radius: 6px;
+            font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer;
         }
-        input[type="number"] { width: 82px; text-align: right; }
+        .tab-btn.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
         .btn {
             background: var(--primary); color: #fff; border: none; padding: 7px 13px; border-radius: 7px;
             font-size: 12px; font-weight: 700; cursor: pointer;
         }
         .btn-green { background: var(--success); }
         .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+        select, input[type="number"], input[type="text"] {
+            padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; font-weight: 700; color: var(--text); background: #fff;
+        }
         .kpi-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
         .k-card {
             background: var(--panel); border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px;
             border-left: 5px solid var(--primary); display: flex; flex-direction: column; gap: 4px;
         }
         .k-title { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted); }
-        .k-val { font-size: 24px; font-weight: 800; color: var(--text); }
+        .k-val { font-size: 23px; font-weight: 800; color: var(--text); }
         .k-sub { font-size: 12px; font-weight: 700; }
-        .grid-main { display: grid; grid-template-columns: 1.65fr 1fr; gap: 16px; }
+        .grid-2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
         .card { background: var(--panel); border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-        .card-title { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; }
+        .card-title { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
         table { width: 100%; border-collapse: collapse; font-size: 12px; }
         th { text-align: left; padding: 8px 6px; border-bottom: 1.5px solid #cbd5e1; font-size: 11px; color: var(--muted); }
         td { padding: 7px 6px; border-bottom: 1px solid #f1f5f9; }
         .cat-row td { background: #f8fafc; font-weight: 800; font-size: 11px; color: #334155; text-transform: uppercase; padding: 6px; }
-        .fact-inp { background: #eff6ff !important; border-color: #93c5fd !important; color: #1d4ed8 !important; }
+        .fact-inp { background: #eff6ff !important; border-color: #93c5fd !important; color: #1d4ed8 !important; width: 78px; text-align: right; }
         .pill { padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 800; display: inline-block; }
         .st-ok { background: #dcfce7; color: #15803d; }
         .st-warn { background: #fef3c7; color: #b45309; }
@@ -62,7 +67,7 @@
         .bar-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; }
         .bar-track { height: 9px; background: #e2e8f0; border-radius: 6px; overflow: hidden; }
         .bar-fill { height: 100%; border-radius: 6px; transition: width 0.25s ease; }
-        @media (max-width: 960px) { .kpi-cards { grid-template-columns: 1fr 1fr; } .grid-main { grid-template-columns: 1fr; } }
+        @media (max-width: 960px) { .kpi-cards { grid-template-columns: 1fr 1fr; } .grid-2 { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body>
@@ -70,257 +75,377 @@
 <div class="topbar">
     <div style="display:flex; align-items:center; gap:12px;">
         <a href="index.html" class="back-btn">← Портал</a>
-        <h1>📊 Управленческий дашборд эффективности склада (KPI объекта)</h1>
+        <h1>📊 Аналитика сети складов: Тренды, Рейтинг РРЦ/Филиалов и KPI объекта</h1>
     </div>
-    <div style="display:flex; gap:8px;">
-        <button class="btn btn-outline" onclick="applyPreset()">🔄 Сбросить нормы</button>
-        <button class="btn btn-green" onclick="exportKpiCSV()">⬇ Выгрузить отчёт в Excel (CSV)</button>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-outline" onclick="downloadNetworkTemplate()">📥 Шаблон Excel (CSV)</button>
+        <button class="btn" onclick="document.getElementById('excelKpiInput').click()">📂 Загрузить Excel (.xlsx / .csv)</button>
+        <input type="file" id="excelKpiInput" accept=".xlsx,.xls,.csv,.txt" style="display:none;" onchange="handleExcelUpload(event)">
+        <button class="btn btn-green" onclick="exportFullReportCSV()">⬇ Выгрузить отчёт в Excel</button>
     </div>
 </div>
 
 <div class="wrap">
     <div class="toolbar">
-        <div class="ctrl-group">
-            <span>Тип склада:
-                <select id="whPreset" onchange="applyPreset()">
-                    <option value="rrc">РРЦ / ДРЦ (распределительный центр)</option>
-                    <option value="branch">Филиал (региональный склад)</option>
-                    <option value="gabarit">Склад / Зона габарита</option>
+        <div class="tabs">
+            <button class="tab-btn active" id="tabNetBtn" onclick="switchKpiTab('net')">🌐 Сеть складов и тренды за 6 мес.</button>
+            <button class="tab-btn" id="tabObjBtn" onclick="switchKpiTab('obj')">🏭 Детальный расчёт одного объекта</button>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; font-size:12px; font-weight:700; color:var(--muted);">
+            <span>Фильтр типа:
+                <select id="netTypeFilter" onchange="renderNetworkDashboard()">
+                    <option value="ALL">Все склады сети</option>
+                    <option value="РРЦ">Только РРЦ / ДРЦ</option>
+                    <option value="Филиал">Только Филиалы</option>
                 </select>
             </span>
-            <span>Объект: <input type="text" id="whNameInput" value="РРЦ Москва-Север" style="width:165px; text-align:left;"></span>
-            <span>Период: <input type="text" id="periodLabel" value="Декабрь 2026" style="width:125px; text-align:left;"></span>
-        </div>
-        <div class="ctrl-group">
-            <span>Бюджет затрат склада (₽): <input type="number" id="opexPlan" value="1850000" step="10000" style="width:105px;" oninput="recalcKPI()"></span>
-            <span>Факт затрат (₽): <input type="number" id="opexFact" value="1790000" step="10000" style="width:105px;" class="fact-inp" oninput="recalcKPI()"></span>
+            <button class="btn btn-outline" onclick="loadDemoNetwork()">🔄 Демо-данные</button>
         </div>
     </div>
 
-    <div class="kpi-cards">
-        <div class="k-card" id="cardTotal">
-            <div class="k-title">Интегральный индекс склада</div>
-            <div class="k-val" id="valTotal">0%</div>
-            <div class="k-sub" id="subTotal">Уровень зрелости сервиса</div>
+    <!-- ==================== ВКЛАДКА 1: СЕТЬ СКЛАДОВ И ТРЕНДЫ ==================== -->
+    <div id="viewNetwork" style="display:flex; flex-direction:column; gap:16px;">
+        <div class="kpi-cards">
+            <div class="k-card" style="border-left-color:#16a34a;">
+                <div class="k-title">Средний OTIF сети</div>
+                <div class="k-val" id="netOtif">0%</div>
+                <div class="k-sub" id="netOtifSub" style="color:#16a34a;">Отгрузка вовремя и в срок</div>
+            </div>
+            <div class="k-card" style="border-left-color:#2563eb;">
+                <div class="k-title">Ср. себестоимость паллеты</div>
+                <div class="k-val" id="netCost">0 ₽</div>
+                <div class="k-sub" id="netCostSub" style="color:#2563eb;">Динамика за 6 месяцев</div>
+            </div>
+            <div class="k-card" style="border-left-color:#7c3aed;">
+                <div class="k-title">Общий грузооборот</div>
+                <div class="k-val" id="netTurn">0 п/м</div>
+                <div class="k-sub" style="color:#7c3aed;">Обработано за период</div>
+            </div>
+            <div class="k-card" style="border-left-color:#d97706;">
+                <div class="k-title">Лучший склад сети</div>
+                <div class="k-val" id="netBest" style="font-size:18px; padding-top:4px;">—</div>
+                <div class="k-sub" id="netBestSub" style="color:#b45309;">Индекс KPI: 0%</div>
+            </div>
         </div>
-        <div class="k-card" style="border-left-color:#2563eb;">
-            <div class="k-title">Сервис и SLA (OTIF)</div>
-            <div class="k-val" id="valSla">0%</div>
-            <div class="k-sub" style="color:#2563eb;">Своевременность и приёмка</div>
-        </div>
-        <div class="k-card" style="border-left-color:#16a34a;">
-            <div class="k-title">Точность и сохранность</div>
-            <div class="k-val" id="valStock">0%</div>
-            <div class="k-sub" id="subStock" style="color:#15803d;">Остатки WMS и брак</div>
-        </div>
-        <div class="k-card" style="border-left-color:#7c3aed;">
-            <div class="k-title">Экономия / Перерасход OPEX</div>
-            <div class="k-val" id="valOpexDiff">0 ₽</div>
-            <div class="k-sub" id="subOpexDiff" style="color:#7c3aed;">Исполнение бюджета склада</div>
-        </div>
-    </div>
 
-    <div class="grid-main">
+        <div class="grid-2">
+            <div class="card">
+                <div class="card-title">
+                    <span>Динамика себестоимости обработки 1 паллеты (₽) за 6 месяцев</span>
+                    <span id="trendBadge" style="color:#16a34a;">Тренд</span>
+                </div>
+                <svg id="trendSvg" viewBox="0 0 560 190" style="width:100%; height:195px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;"></svg>
+            </div>
+            <div class="card">
+                <div class="card-title"><span>Рейтинг складов сети (Индекс KPI %)</span><span>Светофор</span></div>
+                <div class="bars-list" id="netRatingBars"></div>
+            </div>
+        </div>
+
         <div class="card">
             <div class="card-title">
-                <span>Показатели работы склада (редактируйте Вес, Норму и Факт)</span>
-                <span id="weightWarn" style="color:#16a34a;">Сумма весов: 100%</span>
+                <span>Сводная матрица сравнения объектов (кликните по строке для детального разбора)</span>
+                <span id="netCountLbl">Объектов: 0</span>
             </div>
             <div style="overflow-x:auto;">
                 <table>
                     <thead>
                         <tr>
-                            <th>Показатель склада (Ед. изм.)</th>
-                            <th>Вес %</th>
-                            <th>Норма</th>
-                            <th>Факт</th>
-                            <th>Вып. %</th>
-                            <th>Вклад %</th>
-                            <th>Оценка</th>
+                            <th>Склад / Объект</th><th>Тип</th><th>Грузооборот (п/м)</th><th>OTIF (%)</th>
+                            <th>Dock-to-Stock (ч)</th><th>Точность IRA (%)</th><th>Утилизация (%)</th>
+                            <th>Себест. паллеты (₽)</th><th>OPEX факт (₽)</th><th>Индекс KPI</th>
                         </tr>
                     </thead>
-                    <tbody id="kpiTbody"></tbody>
+                    <tbody id="netMatrixTbody"></tbody>
                 </table>
             </div>
         </div>
+    </div>
 
-        <div class="card">
-            <div class="card-title"><span>Профиль эффективности склада</span><span>Светофор SLA</span></div>
-            <div class="bars-list" id="barsList"></div>
+    <!-- ==================== ВКЛАДКА 2: ДЕТАЛЬНЫЙ РАСЧЁТ ОДНОГО ОБЪЕКТА ==================== -->
+    <div id="viewObject" style="display:none; flex-direction:column; gap:16px;">
+        <div class="toolbar">
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:12px; font-weight:700; color:var(--muted);">
+                <span>Объект: <input type="text" id="objName" value="РРЦ Москва-Север" style="width:170px;"></span>
+                <span>Тип: <select id="objType"><option value="РРЦ">РРЦ / ДРЦ</option><option value="Филиал">Филиал</option></select></span>
+                <span>Период: <input type="text" id="objPeriod" value="Декабрь 2026" style="width:120px;"></span>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:12px; font-weight:700; color:var(--muted);">
+                <span>Бюджет OPEX (₽): <input type="number" id="objOpexPlan" value="1850000" step="10000" style="width:100px;" oninput="recalcObjectKPI()"></span>
+                <span>Факт OPEX (₽): <input type="number" id="objOpexFact" value="1790000" step="10000" class="fact-inp" style="width:100px;" oninput="recalcObjectKPI()"></span>
+                <button class="btn btn-green" onclick="saveObjectToNetwork()">💾 Сохранить в сеть</button>
+            </div>
+        </div>
+        <div class="grid-2">
+            <div class="card">
+                <div class="card-title"><span>Показатели склада (Вес / Норма / Факт)</span><span id="objTotalBadge" style="color:#16a34a;">Индекс: 0%</span></div>
+                <table>
+                    <thead><tr><th>Показатель</th><th>Вес %</th><th>Норма</th><th>Факт</th><th>Вып. %</th><th>Оценка</th></tr></thead>
+                    <tbody id="objTbody"></tbody>
+                </table>
+            </div>
+            <div class="card">
+                <div class="card-title"><span>Профиль эффективности объекта</span><span>Светофор SLA</span></div>
+                <div class="bars-list" id="objBarsList"></div>
+            </div>
         </div>
     </div>
 </div>
 <script>
-    const PRESETS = {
-        rrc: [
-            { id: 'otif', cat: '1. Клиентский сервис и SLA', name: 'OTIF — отгрузка вовремя и в полном объёме (%)', dir: 'up', weight: 20, plan: 98.0, fact: 97.4 },
-            { id: 'dts', cat: '1. Клиентский сервис и SLA', name: 'Dock-to-Stock — время постановки приёмки (часы, меньше=лучше)', dir: 'down', weight: 10, plan: 4.0, fact: 3.5 },
-            { id: 'claim', cat: '1. Клиентский сервис и SLA', name: 'Претензии по сборке (% заказов с браком/пересортом, меньше=лучше)', dir: 'down', weight: 10, plan: 0.30, fact: 0.25 },
-            { id: 'ira', cat: '2. Точность и сохранность ТМЦ', name: 'Точность адресного хранения IRA (%)', dir: 'up', weight: 15, plan: 99.5, fact: 99.6 },
-            { id: 'loss', cat: '2. Точность и сохранность ТМЦ', name: 'Бой, порча и недостачи (% от оборота, меньше=лучше)', dir: 'down', weight: 10, plan: 0.12, fact: 0.14 },
-            { id: 'util', cat: '3. Мощности и техника склада', name: 'Утилизация паллетомест стеллажей (%)', dir: 'up', weight: 10, plan: 85.0, fact: 83.0 },
-            { id: 'ktg', cat: '3. Мощности и техника склада', name: 'Коэффициент готовности техники КТГ (%)', dir: 'up', weight: 10, plan: 95.0, fact: 96.0 },
-            { id: 'unitcost', cat: '4. Экономика и себестоимость', name: 'Себестоимость обработки 1 паллеты / м³ (₽, меньше=лучше)', dir: 'down', weight: 15, plan: 165, fact: 158 }
-        ],
-        branch: [
-            { id: 'otif', cat: '1. Клиентский сервис и SLA', name: 'OTIF — отгрузка вовремя и в полном объёме (%)', dir: 'up', weight: 20, plan: 97.0, fact: 97.5 },
-            { id: 'dts', cat: '1. Клиентский сервис и SLA', name: 'Dock-to-Stock — время постановки приёмки (часы, меньше=лучше)', dir: 'down', weight: 10, plan: 6.0, fact: 5.5 },
-            { id: 'claim', cat: '1. Клиентский сервис и SLA', name: 'Претензии по сборке (% заказов с браком/пересортом, меньше=лучше)', dir: 'down', weight: 10, plan: 0.40, fact: 0.35 },
-            { id: 'ira', cat: '2. Точность и сохранность ТМЦ', name: 'Точность адресного хранения IRA (%)', dir: 'up', weight: 15, plan: 99.0, fact: 99.2 },
-            { id: 'loss', cat: '2. Точность и сохранность ТМЦ', name: 'Бой, порча и недостачи (% от оборота, меньше=лучше)', dir: 'down', weight: 10, plan: 0.18, fact: 0.15 },
-            { id: 'util', cat: '3. Мощности и техника склада', name: 'Утилизация площади хранения (%)', dir: 'up', weight: 10, plan: 82.0, fact: 79.0 },
-            { id: 'ktg', cat: '3. Мощности и техника склада', name: 'Коэффициент готовности техники КТГ (%)', dir: 'up', weight: 10, plan: 93.0, fact: 94.0 },
-            { id: 'unitcost', cat: '4. Экономика и себестоимость', name: 'Себестоимость обработки 1 паллеты / м³ (₽, меньше=лучше)', dir: 'down', weight: 15, plan: 210, fact: 205 }
-        ],
-        gabarit: [
-            { id: 'otif', cat: '1. Клиентский сервис и SLA', name: 'OTIF — отгрузка габарита вовремя и без недогруза (%)', dir: 'up', weight: 20, plan: 98.0, fact: 98.2 },
-            { id: 'dts', cat: '1. Клиентский сервис и SLA', name: 'Dock-to-Stock — размещение габарита (часы, меньше=лучше)', dir: 'down', weight: 10, plan: 5.0, fact: 4.5 },
-            { id: 'claim', cat: '1. Клиентский сервис и SLA', name: 'Претензии по комплектации габарита (%, меньше=лучше)', dir: 'down', weight: 10, plan: 0.25, fact: 0.20 },
-            { id: 'ira', cat: '2. Точность и сохранность ТМЦ', name: 'Точность адресного хранения IRA (%)', dir: 'up', weight: 15, plan: 99.5, fact: 99.4 },
-            { id: 'loss', cat: '2. Точность и сохранность ТМЦ', name: 'Повреждения габарита при ПРР (% от оборота, меньше=лучше)', dir: 'down', weight: 10, plan: 0.25, fact: 0.22 },
-            { id: 'util', cat: '3. Мощности и техника склада', name: 'Утилизация зоны габарита (%)', dir: 'up', weight: 10, plan: 80.0, fact: 78.0 },
-            { id: 'ktg', cat: '3. Мощности и техника склада', name: 'Коэффициент готовности спецтехники КТГ (%)', dir: 'up', weight: 10, plan: 95.0, fact: 95.0 },
-            { id: 'unitcost', cat: '4. Экономика и себестоимость', name: 'Себестоимость обработки 1 ед. габарита (₽, меньше=лучше)', dir: 'down', weight: 15, plan: 240, fact: 230 }
-        ]
-    };
+    let networkData = [];
+    let trendSeries = [];
 
-    let items = [];
+    const OBJ_TEMPLATE = [
+        { id: 'otif', cat: '1. Клиентский сервис и SLA', name: 'OTIF — отгрузка вовремя и в полном объёме (%)', dir: 'up', weight: 20, plan: 98.0, fact: 98.6 },
+        { id: 'dts', cat: '1. Клиентский сервис и SLA', name: 'Dock-to-Stock — постановка приёмки (часы, меньше=лучше)', dir: 'down', weight: 10, plan: 4.0, fact: 3.2 },
+        { id: 'claim', cat: '1. Клиентский сервис и SLA', name: 'Претензии по сборке (%, меньше=лучше)', dir: 'down', weight: 10, plan: 0.30, fact: 0.20 },
+        { id: 'ira', cat: '2. Точность и сохранность ТМЦ', name: 'Точность адресного хранения IRA (%)', dir: 'up', weight: 15, plan: 99.5, fact: 99.7 },
+        { id: 'loss', cat: '2. Точность и сохранность ТМЦ', name: 'Бой, порча и недостачи (% от оборота, меньше=лучше)', dir: 'down', weight: 10, plan: 0.15, fact: 0.11 },
+        { id: 'util', cat: '3. Мощности и техника склада', name: 'Утилизация паллетомест (%)', dir: 'up', weight: 10, plan: 85.0, fact: 84.0 },
+        { id: 'ktg', cat: '3. Мощности и техника склада', name: 'Коэффициент готовности техники КТГ (%)', dir: 'up', weight: 10, plan: 95.0, fact: 96.0 },
+        { id: 'unitcost', cat: '4. Экономика и себестоимость', name: 'Себестоимость 1 паллеты (₽, меньше=лучше)', dir: 'down', weight: 15, plan: 170, fact: 158 }
+    ];
+    let objItems = JSON.parse(JSON.stringify(OBJ_TEMPLATE));
 
-    function applyPreset() {
-        const key = document.getElementById('whPreset').value;
-        items = JSON.parse(JSON.stringify(PRESETS[key]));
-        const titles = { rrc: 'РРЦ Москва-Север', branch: 'Филиал Поволжье', gabarit: 'Склад Габарита №1' };
-        document.getElementById('whNameInput').value = titles[key] || 'Склад';
-        renderTable();
-        recalcKPI();
+    function calcWarehouseIndex(w) {
+        const sOtif = Math.min(115, (w.otif / 98.0) * 100) * 0.25;
+        const sDts = Math.min(115, (4.5 / Math.max(0.5, w.dts)) * 100) * 0.15;
+        const sIra = Math.min(115, (w.ira / 99.5) * 100) * 0.20;
+        const sUtil = Math.min(115, (w.util / 84.0) * 100) * 0.15;
+        const sCost = Math.min(115, (175 / Math.max(10, w.cost)) * 100) * 0.25;
+        return Number((sOtif + sDts + sIra + sUtil + sCost).toFixed(1));
     }
 
-    function renderTable() {
-        const tbody = document.getElementById('kpiTbody');
-        let lastCat = '';
-        tbody.innerHTML = items.map((it, idx) => {
-            let catHtml = '';
-            if (it.cat !== lastCat) {
-                lastCat = it.cat;
-                catHtml = `<tr class="cat-row"><td colspan="7">${it.cat}</td></tr>`;
-            }
-            return catHtml + `
-                <tr>
-                    <td><b>${it.name}</b></td>
-                    <td><input type="number" style="width:56px;" value="${it.weight}" min="0" max="100" oninput="onCellEdit(${idx}, 'weight', this.value)"></td>
-                    <td><input type="number" step="0.01" value="${it.plan}" oninput="onCellEdit(${idx}, 'plan', this.value)"></td>
-                    <td><input type="number" class="fact-inp" step="0.01" value="${it.fact}" oninput="onCellEdit(${idx}, 'fact', this.value)"></td>
-                    <td id="ful_${idx}" style="font-weight:700;">0%</td>
-                    <td id="wscore_${idx}" style="font-weight:800;">0%</td>
-                    <td id="st_${idx}"></td>
+    function loadDemoNetwork() {
+        networkData = [
+            { name: 'РРЦ Москва-Север', type: 'РРЦ', turnover: 18500, otif: 98.6, dts: 3.2, ira: 99.7, util: 84, cost: 158, opex: 1790000 },
+            { name: 'РРЦ Екатеринбург', type: 'РРЦ', turnover: 14200, otif: 97.8, dts: 3.8, ira: 99.5, util: 82, cost: 164, opex: 1420000 },
+            { name: 'Филиал Краснодар', type: 'Филиал', turnover: 6800, otif: 96.5, dts: 4.8, ira: 99.2, util: 81, cost: 192, opex: 840000 },
+            { name: 'Филиал Казань', type: 'Филиал', turnover: 5100, otif: 94.1, dts: 5.9, ira: 98.8, util: 77, cost: 215, opex: 710000 },
+            { name: 'Филиал Новосибирск', type: 'Филиал', turnover: 3600, otif: 91.2, dts: 7.5, ira: 98.4, util: 74, cost: 235, opex: 960000 }
+        ];
+        trendSeries = [
+            { month: 'Июль', cost: 184 }, { month: 'Август', cost: 180 },
+            { month: 'Сентябрь', cost: 178 }, { month: 'Октябрь', cost: 172 },
+            { month: 'Ноябрь', cost: 166 }, { month: 'Декабрь', cost: 158 }
+        ];
+        renderNetworkDashboard();
+    }
+
+    function switchKpiTab(tab) {
+        document.getElementById('tabNetBtn').classList.toggle('active', tab === 'net');
+        document.getElementById('tabObjBtn').classList.toggle('active', tab === 'obj');
+        document.getElementById('viewNetwork').style.display = tab === 'net' ? 'flex' : 'none';
+        document.getElementById('viewObject').style.display = tab === 'obj' ? 'flex' : 'none';
+        if (tab === 'obj') { renderObjectTable(); recalcObjectKPI(); }
+    }
+
+    function renderNetworkDashboard() {
+        const filter = document.getElementById('netTypeFilter').value;
+        const list = (filter === 'ALL' ? networkData : networkData.filter(w => w.type.toLowerCase().includes(filter.toLowerCase())))
+            .map(w => ({ ...w, index: calcWarehouseIndex(w) }))
+            .sort((a, b) => b.index - a.index);
+
+        document.getElementById('netCountLbl').textContent = `Объектов: ${list.length}`;
+        if (list.length === 0) return;
+
+        const avgOtif = list.reduce((s, w) => s + w.otif, 0) / list.length;
+        const avgCost = list.reduce((s, w) => s + w.cost, 0) / list.length;
+        const sumTurn = list.reduce((s, w) => s + w.turnover, 0);
+        const best = list[0];
+
+        document.getElementById('netOtif').textContent = avgOtif.toFixed(1) + '%';
+        document.getElementById('netCost').textContent = Math.round(avgCost) + ' ₽';
+        document.getElementById('netTurn').textContent = sumTurn.toLocaleString('ru-RU') + ' п/м';
+        document.getElementById('netBest').textContent = best.name;
+        document.getElementById('netBestSub').textContent = `Индекс KPI: ${best.index}%`;
+
+        renderTrendSvg();
+
+        document.getElementById('netRatingBars').innerHTML = list.map((w, i) => {
+            const col = w.index >= 96 ? '#16a34a' : (w.index >= 88 ? '#2563eb' : (w.index >= 82 ? '#d97706' : '#dc2626'));
+            const barW = Math.min(100, (w.index / 110) * 100);
+            return `
+                <div class="bar-item">
+                    <div class="bar-top"><span>${i + 1}. ${w.name}</span><span style="color:${col}">${w.index}%</span></div>
+                    <div class="bar-track"><div class="bar-fill" style="width:${barW}%; background:${col};"></div></div>
+                </div>`;
+        }).join('');
+
+        document.getElementById('netMatrixTbody').innerHTML = list.map(w => {
+            const badgeCls = w.index >= 96 ? 'st-ok' : (w.index >= 85 ? 'st-warn' : 'st-bad');
+            return `
+                <tr style="cursor:pointer;" onclick="openWarehouseInDetail('${w.name.replace(/'/g, "\\'")}')">
+                    <td><b>${w.name}</b></td>
+                    <td>${w.type}</td>
+                    <td>${w.turnover.toLocaleString('ru-RU')}</td>
+                    <td style="color:${w.otif >= 97 ? '#16a34a' : (w.otif < 94 ? '#dc2626' : '#0f172a')}; font-weight:700;">${w.otif.toFixed(1)}%</td>
+                    <td style="color:${w.dts <= 4.5 ? '#16a34a' : (w.dts > 6.5 ? '#dc2626' : '#0f172a')}; font-weight:700;">${w.dts.toFixed(1)} ч</td>
+                    <td>${w.ira.toFixed(1)}%</td>
+                    <td>${w.util}%</td>
+                    <td style="font-weight:700;">${w.cost} ₽</td>
+                    <td>${w.opex.toLocaleString('ru-RU')} ₽</td>
+                    <td><span class="pill ${badgeCls}">${w.index}%</span></td>
                 </tr>`;
         }).join('');
     }
-    function onCellEdit(idx, field, val) {
-        items[idx][field] = parseFloat(val) || 0;
-        recalcKPI();
-    }
+    function renderTrendSvg() {
+        const svg = document.getElementById('trendSvg');
+        if (!trendSeries || trendSeries.length === 0) { svg.innerHTML = ''; return; }
+        const vals = trendSeries.map(d => d.cost);
+        const minV = Math.min(...vals) * 0.92;
+        const maxV = Math.max(...vals) * 1.06;
+        const span = Math.max(1, maxV - minV);
 
-    function calcFulfillment(it) {
-        if (it.plan <= 0 && it.fact <= 0) return 100;
-        if (it.dir === 'up') {
-            return it.plan > 0 ? Math.min(120, (it.fact / it.plan) * 100) : 0;
-        } else {
-            if (it.fact <= 0) return 120;
-            return Math.min(120, (it.plan / it.fact) * 100);
-        }
-    }
+        const diff = vals[vals.length - 1] - vals[0];
+        const badge = document.getElementById('trendBadge');
+        badge.textContent = diff <= 0 ? `▼ ${Math.abs(Math.round(diff))} ₽ (снижение затрат)` : `▲ +${Math.round(diff)} ₽ (рост затрат)`;
+        badge.style.color = diff <= 0 ? '#16a34a' : '#dc2626';
 
-    function recalcKPI() {
-        let totalWeight = 0, totalWeighted = 0;
-        let slaW = 0, slaSum = 0, stockW = 0, stockSum = 0;
-        const barsHtml = [];
-
-        items.forEach((it, idx) => {
-            const ful = calcFulfillment(it);
-            const wScore = (ful * it.weight) / 100;
-            totalWeight += it.weight;
-            totalWeighted += wScore;
-
-            if (it.cat.startsWith('1.')) { slaW += it.weight; slaSum += ful * it.weight; }
-            if (it.cat.startsWith('2.')) { stockW += it.weight; stockSum += ful * it.weight; }
-
-            document.getElementById(`ful_${idx}`).textContent = ful.toFixed(1) + '%';
-            document.getElementById(`wscore_${idx}`).textContent = wScore.toFixed(1) + '%';
-
-            let cls = 'st-ok', lbl = '🟢 Целевой', barCol = '#16a34a';
-            if (ful < 85) { cls = 'st-bad'; lbl = '🔴 Отклонение'; barCol = '#dc2626'; }
-            else if (ful < 98) { cls = 'st-warn'; lbl = '🟡 Допустимо'; barCol = '#d97706'; }
-
-            document.getElementById(`st_${idx}`).innerHTML = `<span class="pill ${cls}">${lbl}</span>`;
-            const barW = Math.min(100, (ful / 110) * 100);
-            barsHtml.push(`
-                <div class="bar-item">
-                    <div class="bar-top"><span>${it.name.split(' — ')[0]}</span><span style="color:${barCol}">${ful.toFixed(1)}%</span></div>
-                    <div class="bar-track"><div class="bar-fill" style="width:${barW}%; background:${barCol};"></div></div>
-                </div>`);
+        const pts = trendSeries.map((d, i) => {
+            const x = 48 + (i * (470 / Math.max(1, trendSeries.length - 1)));
+            const y = 148 - ((d.cost - minV) / span) * 110;
+            return { x, y, month: d.month, cost: d.cost };
         });
 
-        document.getElementById('barsList').innerHTML = barsHtml.join('');
+        const poly = pts.map(p => `${p.x},${p.y}`).join(' ');
+        const area = `48,155 ${poly} ${pts[pts.length - 1].x},155`;
 
-        const wWarn = document.getElementById('weightWarn');
-        wWarn.textContent = `Сумма весов: ${totalWeight}%`;
-        wWarn.style.color = totalWeight === 100 ? '#16a34a' : '#dc2626';
-
-        const slaAvg = slaW > 0 ? (slaSum / slaW) : 0;
-        const stockAvg = stockW > 0 ? (stockSum / stockW) : 0;
-
-        document.getElementById('valTotal').textContent = totalWeighted.toFixed(1) + '%';
-        document.getElementById('subTotal').textContent = totalWeighted >= 98 ? 'Высокая эффективность объекта' : (totalWeighted >= 85 ? 'Требуется точечная настройка' : 'Критическое снижение SLA');
-        document.getElementById('valSla').textContent = slaAvg.toFixed(1) + '%';
-        document.getElementById('valStock').textContent = stockAvg.toFixed(1) + '%';
-
-        const cardTot = document.getElementById('cardTotal');
-        cardTot.style.borderLeftColor = totalWeighted >= 98 ? '#16a34a' : (totalWeighted >= 85 ? '#d97706' : '#dc2626');
-
-        const opexPlan = parseFloat(document.getElementById('opexPlan').value) || 0;
-        const opexFact = parseFloat(document.getElementById('opexFact').value) || 0;
-        const diff = opexPlan - opexFact;
-        const valOpexEl = document.getElementById('valOpexDiff');
-        const subOpexEl = document.getElementById('subOpexDiff');
-        if (diff >= 0) {
-            valOpexEl.textContent = `+${diff.toLocaleString('ru-RU')} ₽`;
-            valOpexEl.style.color = '#16a34a';
-            subOpexEl.textContent = 'Экономия бюджета склада';
-            subOpexEl.style.color = '#16a34a';
-        } else {
-            valOpexEl.textContent = `${diff.toLocaleString('ru-RU')} ₽`;
-            valOpexEl.style.color = '#dc2626';
-            subOpexEl.textContent = 'Перерасход бюджета склада';
-            subOpexEl.style.color = '#dc2626';
-        }
+        svg.innerHTML = `
+            <line x1="35" y1="155" x2="530" y2="155" stroke="#cbd5e1" stroke-width="1"/>
+            <polygon points="${area}" fill="rgba(37,99,235,0.10)"/>
+            <polyline points="${poly}" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round"/>
+            ${pts.map(p => `
+                <circle cx="${p.x}" cy="${p.y}" r="5" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+                <text x="${p.x}" y="${p.y - 10}" text-anchor="middle" font-size="11" font-weight="800" fill="#1e40af">${Math.round(p.cost)} ₽</text>
+                <text x="${p.x}" y="174" text-anchor="middle" font-size="11" font-weight="600" fill="#64748b">${p.month}</text>
+            `).join('')}
+        `;
     }
 
-    function exportKpiCSV() {
-        const whName = document.getElementById('whNameInput').value || 'Склад';
-        const period = document.getElementById('periodLabel').value || 'Период';
-        const ruNum = (n) => String(Number(n.toFixed(2))).replace('.', ',');
+    function openWarehouseInDetail(name) {
+        const w = networkData.find(item => item.name === name);
+        if (!w) return;
+        document.getElementById('objName').value = w.name;
+        document.getElementById('objType').value = w.type.includes('РРЦ') ? 'РРЦ' : 'Филиал';
+        document.getElementById('objOpexFact').value = w.opex;
+        objItems.forEach(it => {
+            if (it.id === 'otif') it.fact = w.otif;
+            if (it.id === 'dts') it.fact = w.dts;
+            if (it.id === 'ira') it.fact = w.ira;
+            if (it.id === 'util') it.fact = w.util;
+            if (it.id === 'unitcost') it.fact = w.cost;
+        });
+        switchKpiTab('obj');
+    }
+
+    function renderObjectTable() {
+        let lastCat = '';
+        document.getElementById('objTbody').innerHTML = objItems.map((it, idx) => {
+            let h = '';
+            if (it.cat !== lastCat) { lastCat = it.cat; h = `<tr class="cat-row"><td colspan="6">${it.cat}</td></tr>`; }
+            return h + `<tr>
+                <td><b>${it.name}</b></td>
+                <td><input type="number" style="width:54px;" value="${it.weight}" oninput="objItems[${idx}].weight=parseFloat(this.value)||0;recalcObjectKPI()"></td>
+                <td><input type="number" step="0.01" style="width:72px;" value="${it.plan}" oninput="objItems[${idx}].plan=parseFloat(this.value)||0;recalcObjectKPI()"></td>
+                <td><input type="number" class="fact-inp" step="0.01" value="${it.fact}" oninput="objItems[${idx}].fact=parseFloat(this.value)||0;recalcObjectKPI()"></td>
+                <td id="oful_${idx}" style="font-weight:700;">0%</td>
+                <td id="ost_${idx}"></td>
+            </tr>`;
+        }).join('');
+    }
+
+    function recalcObjectKPI() {
+        let total = 0, bars = [];
+        objItems.forEach((it, idx) => {
+            const ful = it.dir === 'up' ? (it.plan > 0 ? Math.min(120, (it.fact / it.plan) * 100) : 0) : (it.fact > 0 ? Math.min(120, (it.plan / it.fact) * 100) : 120);
+            total += (ful * it.weight) / 100;
+            const col = ful < 85 ? '#dc2626' : (ful < 98 ? '#d97706' : '#16a34a');
+            const cls = ful < 85 ? 'st-bad' : (ful < 98 ? 'st-warn' : 'st-ok');
+            const lbl = ful < 85 ? '🔴 Отклонение' : (ful < 98 ? '🟡 Допустимо' : '🟢 Целевой');
+            document.getElementById(`oful_${idx}`).textContent = ful.toFixed(1) + '%';
+            document.getElementById(`ost_${idx}`).innerHTML = `<span class="pill ${cls}">${lbl}</span>`;
+            bars.push(`<div class="bar-item"><div class="bar-top"><span>${it.name.split(' — ')[0]}</span><span style="color:${col}">${ful.toFixed(1)}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, (ful / 110) * 100)}%;background:${col};"></div></div></div>`);
+        });
+        document.getElementById('objTotalBadge').textContent = `Индекс объекта: ${total.toFixed(1)}%`;
+        document.getElementById('objBarsList').innerHTML = bars.join('');
+    }
+
+    function saveObjectToNetwork() {
+        const name = document.getElementById('objName').value.trim() || 'Склад';
+        const type = document.getElementById('objType').value;
+        const opex = parseFloat(document.getElementById('objOpexFact').value) || 0;
+        const getF = (id, def) => (objItems.find(x => x.id === id) || { fact: def }).fact;
+        const rec = { name, type, turnover: 10000, otif: getF('otif', 97), dts: getF('dts', 4), ira: getF('ira', 99), util: getF('util', 80), cost: getF('unitcost', 180), opex };
+        const idx = networkData.findIndex(w => w.name.toLowerCase() === name.toLowerCase());
+        if (idx >= 0) networkData[idx] = { ...networkData[idx], ...rec }; else networkData.push(rec);
+        switchKpiTab('net'); renderNetworkDashboard();
+    }
+
+    function downloadNetworkTemplate() {
         const rows = [
-            [`Управленческий отчёт эффективности склада: ${whName} (${period})`],
-            ['Блок', 'Показатель склада', 'Вес (%)', 'Норма', 'Факт', 'Выполнение (%)', 'Вклад в индекс (%)']
+            ['Склад', 'Тип', 'Грузооборот (п/м)', 'OTIF (%)', 'Dock-to-Stock (ч)', 'Точность IRA (%)', 'Утилизация (%)', 'Себест. паллеты (₽)', 'OPEX факт (₽)', 'Месяц тренда', 'Ср. себест. месяца (₽)'],
+            ['РРЦ Москва-Север', 'РРЦ', 18500, '98,6', '3,2', '99,7', 84, 158, 1790000, 'Июль', 184],
+            ['РРЦ Екатеринбург', 'РРЦ', 14200, '97,8', '3,8', '99,5', 82, 164, 1420000, 'Август', 180],
+            ['Филиал Краснодар', 'Филиал', 6800, '96,5', '4,8', '99,2', 81, 192, 840000, 'Сентябрь', 178],
+            ['Филиал Казань', 'Филиал', 5100, '94,1', '5,9', '98,8', 77, 215, 710000, 'Октябрь', 172],
+            ['Филиал Новосибирск', 'Филиал', 3600, '91,2', '7,5', '98,4', 74, 235, 960000, 'Ноябрь', 166],
+            ['', '', '', '', '', '', '', '', '', 'Декабрь', 158]
         ];
-        items.forEach(it => {
-            const ful = calcFulfillment(it);
-            const wScore = (ful * it.weight) / 100;
-            rows.push([it.cat, it.name, ruNum(it.weight), ruNum(it.plan), ruNum(it.fact), ruNum(ful), ruNum(wScore)]);
-        });
-        rows.push([]);
-        rows.push(['Интегральный индекс склада (%)', document.getElementById('valTotal').textContent.replace('.', ',')]);
-        rows.push(['Бюджет затрат склада (План / Факт / Отклонение)', document.getElementById('opexPlan').value, document.getElementById('opexFact').value, document.getElementById('valOpexDiff').textContent]);
-
         const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-        a.download = `KPI_obekta_${whName.replace(/\s+/g, '_')}_${period.replace(/\s+/g, '_')}.csv`;
+        a.download = 'shablon_KPI_seti_skladov.csv';
         a.click();
     }
 
-    applyPreset();
+    function handleExcelUpload(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            const buf = new Uint8Array(evt.target.result);
+            let rows = [];
+            if (typeof XLSX !== 'undefined' && ((buf[0] === 0x50 && buf[1] === 0x4B) || /\.xlsx?$/i.test(file.name))) {
+                const wb = XLSX.read(buf, { type: 'array' });
+                rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+            } else {
+                let text = new TextDecoder('utf-8').decode(buf);
+                if (text.includes('\uFFFD')) text = new TextDecoder('windows-1251').decode(buf);
+                rows = text.split(/\r?\n/).filter(l => l.trim() !== '').map(l => l.split(l.includes(';') ? ';' : ',').map(s => s.replace(/^"|"$/g, '').trim()));
+            }
+            const num = (v) => parseFloat(String(v || '0').replace(/\s+/g, '').replace(',', '.')) || 0;
+            const newWh = [], newTr = [];
+            for (let i = 1; i < rows.length; i++) {
+                const c = rows[i];
+                if (!c) continue;
+                if (String(c[0] || '').trim()) {
+                    newWh.push({ name: String(c[0]).trim(), type: String(c[1] || 'Филиал').trim(), turnover: num(c[2]), otif: num(c[3]), dts: num(c[4]), ira: num(c[5]), util: num(c[6]), cost: num(c[7]), opex: num(c[8]) });
+                }
+                if (String(c[9] || '').trim() && num(c[10]) > 0) {
+                    newTr.push({ month: String(c[9]).trim(), cost: num(c[10]) });
+                }
+            }
+            if (newWh.length > 0) networkData = newWh;
+            if (newTr.length > 0) trendSeries = newTr;
+            renderNetworkDashboard();
+            e.target.value = '';
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function exportFullReportCSV() {
+        const ru = (n) => String(Number(n.toFixed(2))).replace('.', ',');
+        const rows = [['Склад / Объект', 'Тип', 'Грузооборот (п/м)', 'OTIF (%)', 'Dock-to-Stock (ч)', 'Точность IRA (%)', 'Утилизация (%)', 'Себест. паллеты (₽)', 'OPEX факт (₽)', 'Индекс KPI (%)']];
+        networkData.forEach(w => rows.push([w.name, w.type, w.turnover, ru(w.otif), ru(w.dts), ru(w.ira), ru(w.util), ru(w.cost), w.opex, ru(calcWarehouseIndex(w))]));
+        const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+        a.download = `Analitika_seti_skladov.csv`;
+        a.click();
+    }
+
+    loadDemoNetwork();
 </script>
 </body>
 </html>
