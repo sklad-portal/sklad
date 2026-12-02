@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KPI склада — Дашборд и мотивация</title>
+    <style>
+        :root {
+            --bg: #f1f5f9; --panel: #ffffff; --primary: #2563eb; --success: #16a34a;
+            --warning: #d97706; --danger: #dc2626; --text: #0f172a; --muted: #64748b; --border: #cbd5e1;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; }
+        .topbar {
+            background: var(--panel); border-bottom: 1px solid var(--border); padding: 12px 24px;
+            display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+        }
+        .back-btn {
+            background: #f1f5f9; border: 1px solid var(--border); border-radius: 6px; padding: 6px 11px;
+            font-size: 12px; font-weight: 700; color: var(--text); text-decoration: none;
+        }
+        .back-btn:hover { background: #e2e8f0; }
+        .topbar h1 { font-size: 16px; font-weight: 800; }
+        .wrap { max-width: 1260px; margin: 18px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 16px; }
+        .toolbar {
+            background: var(--panel); border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px;
+            display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+        }
+        .ctrl-group { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+        select, input[type="number"], input[type="text"] {
+            padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; font-weight: 700; color: var(--text); background: #fff;
+        }
+        input[type="number"] { width: 78px; text-align: right; }
+        .btn {
+            background: var(--primary); color: #fff; border: none; padding: 7px 13px; border-radius: 7px;
+            font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+        .btn-green { background: var(--success); }
+        .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+        .kpi-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+        .k-card {
+            background: var(--panel); border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px;
+            border-left: 5px solid var(--primary); display: flex; flex-direction: column; gap: 4px;
+        }
+        .k-title { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted); }
+        .k-val { font-size: 24px; font-weight: 800; color: var(--text); }
+        .k-sub { font-size: 12px; font-weight: 700; }
+        .grid-main { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
+        .card { background: var(--panel); border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+        .card-title { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th { text-align: left; padding: 8px 6px; border-bottom: 1.5px solid #cbd5e1; font-size: 11px; color: var(--muted); }
+        td { padding: 7px 6px; border-bottom: 1px solid #f1f5f9; }
+        .cat-row td { background: #f8fafc; font-weight: 800; font-size: 11px; color: #334155; text-transform: uppercase; padding: 6px; }
+        .fact-inp { background: #eff6ff !important; border-color: #93c5fd !important; color: #1d4ed8 !important; }
+        .pill { padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 800; display: inline-block; }
+        .st-ok { background: #dcfce7; color: #15803d; }
+        .st-warn { background: #fef3c7; color: #b45309; }
+        .st-bad { background: #fee2e2; color: #b91c1c; }
+        .bars-list { display: flex; flex-direction: column; gap: 11px; }
+        .bar-item { display: flex; flex-direction: column; gap: 4px; }
+        .bar-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; }
+        .bar-track { height: 10px; background: #e2e8f0; border-radius: 6px; overflow: hidden; }
+        .bar-fill { height: 100%; border-radius: 6px; transition: width 0.25s ease; }
+        @media (max-width: 960px) { .kpi-cards { grid-template-columns: 1fr 1fr; } .grid-main { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+<div class="topbar">
+    <div style="display:flex; align-items:center; gap:12px;">
+        <a href="index.html" class="back-btn">← Портал</a>
+        <h1>📈 Дашборд складских показателей KPI и мотивации</h1>
+    </div>
+    <div style="display:flex; gap:8px;">
+        <button class="btn btn-outline" onclick="resetPreset()">🔄 Сбросить план/факт</button>
+        <button class="btn btn-green" onclick="exportKpiCSV()">⬇ Выгрузить в Excel (CSV)</button>
+    </div>
+</div>
+
+<div class="wrap">
+    <div class="toolbar">
+        <div class="ctrl-group">
+            <span>Профиль склада:
+                <select id="whPreset" onchange="applyPreset()">
+                    <option value="rrc">РРЦ / ДРЦ (высотный)</option>
+                    <option value="branch">Филиал (региональный)</option>
+                    <option value="gabarit">Зона габарита</option>
+                </select>
+            </span>
+            <span>Период: <input type="text" id="periodLabel" value="Декабрь 2026" style="width:130px; text-align:left;"></span>
+        </div>
+        <div class="ctrl-group">
+            <span>Базовый бонус (₽): <input type="number" id="baseBonus" value="50000" step="1000" oninput="recalcKPI()"></span>
+            <span>Порог отсечения KPI (%): <input type="number" id="minThreshold" value="80" min="0" max="100" oninput="recalcKPI()"></span>
+        </div>
+    </div>
+
+    <div class="kpi-cards">
+        <div class="k-card" id="cardTotal">
+            <div class="k-title">Итоговый индекс KPI</div>
+            <div class="k-val" id="valTotal">0%</div>
+            <div class="k-sub" id="subTotal">Сумма весов: 100%</div>
+        </div>
+        <div class="k-card" style="border-left-color:#2563eb;">
+            <div class="k-title">Скорость и отгрузка</div>
+            <div class="k-val" id="valSpeed">0%</div>
+            <div class="k-sub" style="color:#2563eb;">Приёмка, отбор, OTD</div>
+        </div>
+        <div class="k-card" style="border-left-color:#d97706;">
+            <div class="k-title">Качество и WMS</div>
+            <div class="k-val" id="valQuality">0%</div>
+            <div class="k-sub" style="color:#b45309;">Точность сборки и брак</div>
+        </div>
+        <div class="k-card" style="border-left-color:#7c3aed;">
+            <div class="k-title">Расчётная премия</div>
+            <div class="k-val" id="valBonus">0 ₽</div>
+            <div class="k-sub" id="subBonus" style="color:#7c3aed;">Коэф. выплаты: 1.00</div>
+        </div>
+    </div>
+
+    <div class="grid-main">
+        <div class="card">
+            <div class="card-title">
+                <span>Матрица показателей (редактируйте Вес, План и Факт)</span>
+                <span id="weightWarn" style="color:#16a34a;">Сумма весов: 100%</span>
+            </div>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Показатель (Ед. изм.)</th>
+                            <th>Вес %</th>
+                            <th>План</th>
+                            <th>Факт</th>
+                            <th>Вып. %</th>
+                            <th>Итог %</th>
+                            <th>Статус</th>
+                        </tr>
+                    </thead>
+                    <tbody id="kpiTbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title"><span>Визуализация выполнения плана</span><span>Светофор</span></div>
+            <div class="bars-list" id="barsList"></div>
+        </div>
+    </div>
+</div>
+<script>
+    const PRESETS = {
+        rrc: [
+            { id: 'rec', cat: '1. Производительность и скорость', name: 'Скорость приёмки (пал/час)', dir: 'up', weight: 15, plan: 22, fact: 24 },
+            { id: 'pick', cat: '1. Производительность и скорость', name: 'Скорость отбора (строк/час)', dir: 'up', weight: 20, plan: 45, fact: 46 },
+            { id: 'otd', cat: '1. Производительность и скорость', name: 'Своевременность отгрузки OTD (%)', dir: 'up', weight: 15, plan: 98, fact: 97 },
+            { id: 'acc', cat: '2. Качество и точность WMS', name: 'Точность комплектации (%)', dir: 'up', weight: 20, plan: 99.5, fact: 99.7 },
+            { id: 'inv', cat: '2. Качество и точность WMS', name: 'Точность остатков в ячейках (%)', dir: 'up', weight: 10, plan: 99.0, fact: 98.5 },
+            { id: 'dmg', cat: '2. Качество и точность WMS', name: 'Бой и порча (% от оборота, меньше=лучше)', dir: 'down', weight: 10, plan: 0.15, fact: 0.18 },
+            { id: 'util', cat: '3. Ресурсы и экономика', name: 'Утилизация стеллажей (%)', dir: 'up', weight: 5, plan: 85, fact: 83 },
+            { id: 'cost', cat: '3. Ресурсы и экономика', name: 'Стоимость обработки 1 строки (₽, меньше=лучше)', dir: 'down', weight: 5, plan: 18.0, fact: 17.5 }
+        ],
+        branch: [
+            { id: 'rec', cat: '1. Производительность и скорость', name: 'Скорость приёмки (пал/час)', dir: 'up', weight: 15, plan: 16, fact: 17 },
+            { id: 'pick', cat: '1. Производительность и скорость', name: 'Скорость отбора (строк/час)', dir: 'up', weight: 20, plan: 32, fact: 31 },
+            { id: 'otd', cat: '1. Производительность и скорость', name: 'Своевременность отгрузки OTD (%)', dir: 'up', weight: 15, plan: 97, fact: 98 },
+            { id: 'acc', cat: '2. Качество и точность WMS', name: 'Точность комплектации (%)', dir: 'up', weight: 20, plan: 99.3, fact: 99.5 },
+            { id: 'inv', cat: '2. Качество и точность WMS', name: 'Точность остатков в ячейках (%)', dir: 'up', weight: 10, plan: 98.5, fact: 99.0 },
+            { id: 'dmg', cat: '2. Качество и точность WMS', name: 'Бой и порча (% от оборота, меньше=лучше)', dir: 'down', weight: 10, plan: 0.20, fact: 0.15 },
+            { id: 'util', cat: '3. Ресурсы и экономика', name: 'Утилизация склада (%)', dir: 'up', weight: 5, plan: 82, fact: 80 },
+            { id: 'cost', cat: '3. Ресурсы и экономика', name: 'Стоимость обработки 1 строки (₽, меньше=лучше)', dir: 'down', weight: 5, plan: 22.0, fact: 21.0 }
+        ],
+        gabarit: [
+            { id: 'rec', cat: '1. Производительность и скорость', name: 'Приёмка габарита (пал/час)', dir: 'up', weight: 15, plan: 12, fact: 13 },
+            { id: 'pick', cat: '1. Производительность и скорость', name: 'Отбор габарита (заданий/час)', dir: 'up', weight: 20, plan: 18, fact: 19 },
+            { id: 'otd', cat: '1. Производительность и скорость', name: 'Своевременность отгрузки OTD (%)', dir: 'up', weight: 15, plan: 98, fact: 98 },
+            { id: 'acc', cat: '2. Качество и точность WMS', name: 'Точность комплектации (%)', dir: 'up', weight: 20, plan: 99.6, fact: 99.8 },
+            { id: 'inv', cat: '2. Качество и точность WMS', name: 'Точность адресного хранения (%)', dir: 'up', weight: 10, plan: 99.2, fact: 99.0 },
+            { id: 'dmg', cat: '2. Качество и точность WMS', name: 'Повреждения при ПРР (% от оборота, меньше=лучше)', dir: 'down', weight: 10, plan: 0.25, fact: 0.20 },
+            { id: 'util', cat: '3. Ресурсы и экономика', name: 'Утилизация зоны габарита (%)', dir: 'up', weight: 5, plan: 80, fact: 78 },
+            { id: 'cost', cat: '3. Ресурсы и экономика', name: 'Стоимость обработки 1 паллеты (₽, меньше=лучше)', dir: 'down', weight: 5, plan: 140, fact: 135 }
+        ]
+    };
+
+    let items = [];
+
+    function applyPreset() {
+        const key = document.getElementById('whPreset').value;
+        items = JSON.parse(JSON.stringify(PRESETS[key]));
+        renderTable();
+        recalcKPI();
+    }
+
+    function resetPreset() { applyPreset(); }
+
+    function renderTable() {
+        const tbody = document.getElementById('kpiTbody');
+        let lastCat = '';
+        tbody.innerHTML = items.map((it, idx) => {
+            let catHtml = '';
+            if (it.cat !== lastCat) {
+                lastCat = it.cat;
+                catHtml = `<tr class="cat-row"><td colspan="7">${it.cat}</td></tr>`;
+            }
+            return catHtml + `
+                <tr>
+                    <td><b>${it.name}</b></td>
+                    <td><input type="number" style="width:56px;" value="${it.weight}" min="0" max="100" oninput="onCellEdit(${idx}, 'weight', this.value)"></td>
+                    <td><input type="number" step="0.01" value="${it.plan}" oninput="onCellEdit(${idx}, 'plan', this.value)"></td>
+                    <td><input type="number" class="fact-inp" step="0.01" value="${it.fact}" oninput="onCellEdit(${idx}, 'fact', this.value)"></td>
+                    <td id="ful_${idx}" style="font-weight:700;">0%</td>
+                    <td id="wscore_${idx}" style="font-weight:800;">0%</td>
+                    <td id="st_${idx}"></td>
+                </tr>`;
+        }).join('');
+    }
+
+    function onCellEdit(idx, field, val) {
+        items[idx][field] = parseFloat(val) || 0;
+        recalcKPI();
+    }
+
+    function calcFulfillment(it) {
+        if (it.plan <= 0 && it.fact <= 0) return 100;
+        if (it.dir === 'up') {
+            return it.plan > 0 ? Math.min(120, (it.fact / it.plan) * 100) : 0;
+        } else {
+            if (it.fact <= 0) return 120;
+            return Math.min(120, (it.plan / it.fact) * 100);
+        }
+    }
+
+    function recalcKPI() {
+        let totalWeight = 0, totalWeighted = 0;
+        let speedW = 0, speedSum = 0, qualW = 0, qualSum = 0;
+        const barsHtml = [];
+
+        items.forEach((it, idx) => {
+            const ful = calcFulfillment(it);
+            const wScore = (ful * it.weight) / 100;
+            totalWeight += it.weight;
+            totalWeighted += wScore;
+
+            if (it.cat.startsWith('1.')) { speedW += it.weight; speedSum += ful * it.weight; }
+            if (it.cat.startsWith('2.')) { qualW += it.weight; qualSum += ful * it.weight; }
+
+            document.getElementById(`ful_${idx}`).textContent = ful.toFixed(1) + '%';
+            document.getElementById(`wscore_${idx}`).textContent = wScore.toFixed(1) + '%';
+
+            let cls = 'st-ok', lbl = '🟢 Норма', barCol = '#16a34a';
+            if (ful < 85) { cls = 'st-bad'; lbl = '🔴 Критично'; barCol = '#dc2626'; }
+            else if (ful < 98) { cls = 'st-warn'; lbl = '🟡 Внимание'; barCol = '#d97706'; }
+
+            document.getElementById(`st_${idx}`).innerHTML = `<span class="pill ${cls}">${lbl}</span>`;
+            const barW = Math.min(100, (ful / 110) * 100);
+            barsHtml.push(`
+                <div class="bar-item">
+                    <div class="bar-top"><span>${it.name.split(' (')[0]}</span><span style="color:${barCol}">${ful.toFixed(1)}%</span></div>
+                    <div class="bar-track"><div class="bar-fill" style="width:${barW}%; background:${barCol};"></div></div>
+                </div>`);
+        });
+
+        document.getElementById('barsList').innerHTML = barsHtml.join('');
+
+        const wWarn = document.getElementById('weightWarn');
+        wWarn.textContent = `Сумма весов: ${totalWeight}%`;
+        wWarn.style.color = totalWeight === 100 ? '#16a34a' : '#dc2626';
+
+        const speedAvg = speedW > 0 ? (speedSum / speedW) : 0;
+        const qualAvg = qualW > 0 ? (qualSum / qualW) : 0;
+
+        document.getElementById('valTotal').textContent = totalWeighted.toFixed(1) + '%';
+        document.getElementById('subTotal').textContent = totalWeight === 100 ? 'Веса сбалансированы (100%)' : `Внимание: сумма весов ${totalWeight}%`;
+        document.getElementById('valSpeed').textContent = speedAvg.toFixed(1) + '%';
+        document.getElementById('valQuality').textContent = qualAvg.toFixed(1) + '%';
+
+        const cardTot = document.getElementById('cardTotal');
+        cardTot.style.borderLeftColor = totalWeighted >= 98 ? '#16a34a' : (totalWeighted >= 85 ? '#d97706' : '#dc2626');
+
+        const baseBonus = parseFloat(document.getElementById('baseBonus').value) || 0;
+        const minThr = parseFloat(document.getElementById('minThreshold').value) || 0;
+        const coef = totalWeighted < minThr ? 0 : (totalWeighted / 100);
+        const bonusRub = Math.round(baseBonus * coef);
+
+        document.getElementById('valBonus').textContent = bonusRub.toLocaleString('ru-RU') + ' ₽';
+        document.getElementById('subBonus').textContent = `Коэф. выплаты: ${coef.toFixed(2)}`;
+    }
+
+    function exportKpiCSV() {
+        const period = document.getElementById('periodLabel').value || 'Период';
+        const ruNum = (n) => String(Number(n.toFixed(2))).replace('.', ',');
+        const rows = [
+            [`Отчёт KPI склада — ${period}`],
+            ['Блок', 'Показатель', 'Вес (%)', 'План', 'Факт', 'Выполнение (%)', 'Взвешенный итог (%)']
+        ];
+        items.forEach(it => {
+            const ful = calcFulfillment(it);
+            const wScore = (ful * it.weight) / 100;
+            rows.push([it.cat, it.name, ruNum(it.weight), ruNum(it.plan), ruNum(it.fact), ruNum(ful), ruNum(wScore)]);
+        });
+        rows.push([]);
+        rows.push(['Итоговый индекс KPI (%)', document.getElementById('valTotal').textContent.replace('.', ',')]);
+        rows.push(['Расчётная премия', document.getElementById('valBonus').textContent]);
+
+        const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+        a.download = `KPI_sklad_${period.replace(/\s+/g, '_')}.csv`;
+        a.click();
+    }
+
+    applyPreset();
+</script>
+</body>
+</html>
