@@ -148,7 +148,7 @@
     </section>
 
     <section id="secTools">
-        <div class="sec-title"><span class="dot"></span> ИНСТРУМЕНТЫ И ОТЧЁТЫ ( <span id="cntTools">6</span> )</div>
+        <div class="sec-title"><span class="dot"></span> ИНСТРУМЕНТЫ И ОТЧЁТЫ ( <span id="cntTools">8</span> )</div>
         <div class="grid-tools">
             <div class="card tool-card" id="pcard_planner" onclick="location.href='planner.html'">
                 <button class="hide-item-btn" onclick="event.stopPropagation(); hidePortalCard('pcard_planner')" title="Скрыть карточку">🙈 Скрыть</button>
@@ -196,6 +196,22 @@
                 <div class="tool-desc">Управленческий дашборд: OTIF, Dock-to-Stock, точность остатков IRA, утилизация, КТГ, тренды и OPEX.</div>
                 <div class="badge-ok">РАБОТАЕТ • SLA / OPEX</div>
             </div>
+                        <div class="card tool-card" id="pcard_yms" onclick="location.href='dock-yms.html'">
+                <button class="hide-item-btn" onclick="event.stopPropagation(); hidePortalCard('pcard_yms')" title="Скрыть карточку">🙈 Скрыть</button>
+                <div class="icon-box">🕒</div>
+                <div class="card-title">График доковых ворот (YMS)</div>
+                <div class="tool-desc">Таймлайн приёмки и отгрузки ТС, авторасчёт нормативов по паллетам и контроль очередей на доках.</div>
+                <div class="badge-ok">РАБОТАЕТ • YMS / TIMELINE</div>
+            </div>
+
+            <div class="card tool-card" id="pcard_pnl" onclick="location.href='warehouse-pnl.html'">
+                <button class="hide-item-btn" onclick="event.stopPropagation(); hidePortalCard('pcard_pnl')" title="Скрыть карточку">🙈 Скрыть</button>
+                <div class="icon-box">💰</div>
+                <div class="card-title">Себестоимость и тарифы (P&L)</div>
+                <div class="tool-desc">Калькулятор OPEX склада, себестоимости паллето-дня, операций и сравнение с аутсорсингом 3PL.</div>
+                <div class="badge-ok">РАБОТАЕТ • OPEX / 3PL</div>
+            </div>
+
         </div>
     </section>
 </div>
