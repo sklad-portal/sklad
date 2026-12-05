@@ -262,9 +262,12 @@
     }
 
     function packBoxesIntoPallets(itemsToPack, palL, palW, palH, maxH, palWeight, overhang) {
-        const effL = palL + overhang * 2;
-        const effW = palW + overhang * 2;
+        const effL = Math.round(palL + overhang * 2);
+        const effW = Math.round(palW + overhang * 2);
         const maxCargoH = Math.max(100, maxH - palH);
+        const STEP = 10; // шаг сетки 10 мм
+        const gridX = Math.floor(effL / STEP);
+        const gridZ = Math.floor(effW / STEP);
 
         const units = [];
         itemsToPack.forEach(it => {
@@ -273,72 +276,103 @@
             }
         });
 
-        // Тяжёлые и крупногабаритные вниз, лёгкие наверх
-        units.sort((a, b) => (b.weight - a.weight) || ((b.d * b.w) - (a.d * a.w)));
+        // Сначала крупные по площади и тяжёлые, чтобы формировать устойчивое основание
+        units.sort((a, b) => ((b.d * b.w) - (a.d * a.w)) || (b.weight - a.weight));
 
         const pallets = [];
         const createNewPallet = () => ({
             num: pallets.length + 1,
             palL, palW, palH, palWeight,
-            layers: [],
             curZ: palH,
-            boxes: []
+            boxes: [],
+            hMap: new Float32Array(gridX * gridZ).fill(palH)
         });
 
-        units.forEach(u => {
-            let placed = false;
+        const tryPlaceOnPallet = (pal, u) => {
             const orientations = [
                 { bL: u.d, bW: u.w, bH: u.h },
                 { bL: u.w, bW: u.d, bH: u.h }
             ].filter(o => o.bL <= effL + 1 && o.bW <= effW + 1 && o.bH <= maxCargoH + 1);
 
-            if (orientations.length === 0) orientations.push({ bL: Math.min(effL, u.d), bW: Math.min(effW, u.w), bH: Math.min(maxCargoH, u.h), oversize: true });
+            if (orientations.length === 0) {
+                orientations.push({ bL: Math.min(effL, u.d), bW: Math.min(effW, u.w), bH: Math.min(maxCargoH, u.h) });
+            }
 
-            for (const pal of pallets) {
-                if (placed) break;
-                for (const lay of pal.layers) {
-                    if (placed) break;
-                    for (const ori of orientations) {
-                        if (lay.zStart + ori.bH > maxH + 1) continue;
-                        if (lay.curX + ori.bL > effL / 2 + 1) {
-                            lay.curX = -effL / 2;
-                            lay.curY += lay.rowMaxW + 6;
-                            lay.rowMaxW = 0;
+            let bestFit = null;
+
+            for (const ori of orientations) {
+                const cellsX = Math.max(1, Math.ceil((ori.bL + 4) / STEP));
+                const cellsZ = Math.max(1, Math.ceil((ori.bW + 4) / STEP));
+                if (cellsX > gridX || cellsZ > gridZ) continue;
+
+                for (let gz = 0; gz <= gridZ - cellsZ; gz++) {
+                    for (let gx = 0; gx <= gridX - cellsX; gx++) {
+                        let maxBaseZ = palH;
+                        for (let dz = 0; dz < cellsZ; dz++) {
+                            const rowOff = (gz + dz) * gridX;
+                            for (let dx = 0; dx < cellsX; dx++) {
+                                const hVal = pal.hMap[rowOff + gx + dx];
+                                if (hVal > maxBaseZ) maxBaseZ = hVal;
+                            }
                         }
-                        if (lay.curX + ori.bL <= effL / 2 + 1 && lay.curY + ori.bW <= effW / 2 + 1) {
-                            const boxObj = { ...u, x: lay.curX + ori.bL / 2, y: lay.zStart + ori.bH / 2, z: lay.curY + ori.bW / 2, bL: ori.bL, bW: ori.bW, bH: ori.bH };
-                            pal.boxes.push(boxObj);
-                            lay.curX += ori.bL + 6;
-                            lay.rowMaxW = Math.max(lay.rowMaxW, ori.bW);
-                            lay.layerH = Math.max(lay.layerH, ori.bH);
-                            pal.curZ = Math.max(pal.curZ, lay.zStart + lay.layerH);
-                            placed = true;
-                            break;
+
+                        if (maxBaseZ + ori.bH > maxH + 1) continue;
+
+                        // Проверка площади опоры: минимум 80% дна должно опираться на уровень maxBaseZ
+                        let supportedCells = 0;
+                        const totalCells = cellsX * cellsZ;
+                        for (let dz = 0; dz < cellsZ; dz++) {
+                            const rowOff = (gz + dz) * gridX;
+                            for (let dx = 0; dx < cellsX; dx++) {
+                                if (Math.abs(pal.hMap[rowOff + gx + dx] - maxBaseZ) <= 15) supportedCells++;
+                            }
                         }
-                    }
-                }
-                if (!placed) {
-                    const ori = orientations[0];
-                    if (pal.curZ + ori.bH <= maxH + 1) {
-                        const newLay = { zStart: pal.curZ, layerH: ori.bH, curX: -effL / 2 + ori.bL + 6, curY: -effW / 2, rowMaxW: ori.bW };
-                        const boxObj = { ...u, x: -effL / 2 + ori.bL / 2, y: pal.curZ + ori.bH / 2, z: -effW / 2 + ori.bW / 2, bL: ori.bL, bW: ori.bW, bH: ori.bH };
-                        pal.layers.push(newLay);
-                        pal.boxes.push(boxObj);
-                        pal.curZ += ori.bH;
-                        placed = true;
+                        if (supportedCells / totalCells < 0.8) continue;
+
+                        // Выбираем самую низкую доступную позицию (ближе к углу и ниже по высоте)
+                        const score = maxBaseZ * 10000 + gz * 100 + gx;
+                        if (!bestFit || score < bestFit.score) {
+                            bestFit = { score, gx, gz, cellsX, cellsZ, maxBaseZ, ori };
+                        }
                     }
                 }
             }
 
+            if (!bestFit) return false;
+
+            const { gx, gz, cellsX, cellsZ, maxBaseZ, ori } = bestFit;
+            const newTopZ = maxBaseZ + ori.bH;
+            for (let dz = 0; dz < cellsZ; dz++) {
+                const rowOff = (gz + dz) * gridX;
+                for (let dx = 0; dx < cellsX; dx++) {
+                    pal.hMap[rowOff + gx + dx] = newTopZ;
+                }
+            }
+
+            const posX = -effL / 2 + gx * STEP + ori.bL / 2;
+            const posZ = -effW / 2 + gz * STEP + ori.bW / 2;
+            pal.boxes.push({
+                ...u,
+                x: posX,
+                y: maxBaseZ + ori.bH / 2,
+                z: posZ,
+                bL: ori.bL,
+                bW: ori.bW,
+                bH: ori.bH
+            });
+            pal.curZ = Math.max(pal.curZ, newTopZ);
+            return true;
+        };
+
+        units.forEach(u => {
+            let placed = false;
+            for (const pal of pallets) {
+                if (tryPlaceOnPallet(pal, u)) { placed = true; break; }
+            }
             if (!placed) {
-                const pal = createNewPallet();
-                const ori = orientations[0];
-                const newLay = { zStart: pal.curZ, layerH: ori.bH, curX: -effL / 2 + ori.bL + 6, curY: -effW / 2, rowMaxW: ori.bW };
-                const boxObj = { ...u, x: -effL / 2 + ori.bL / 2, y: pal.curZ + ori.bH / 2, z: -effW / 2 + ori.bW / 2, bL: ori.bL, bW: ori.bW, bH: ori.bH };
-                pal.layers.push(newLay);
-                pal.boxes.push(boxObj);
-                pal.curZ += ori.bH;
-                pallets.push(pal);
+                const newPal = createNewPallet();
+                tryPlaceOnPallet(newPal, u);
+                pallets.push(newPal);
             }
         });
 
@@ -457,7 +491,7 @@
         if (toShow.length === 0) return;
 
         const cols = Math.ceil(Math.sqrt(toShow.length));
-        const stepX = 1.65, stepZ = 1.35;
+        const stepX = 2.2, stepZ = 1.8;
         const offsetX = -((cols - 1) * stepX) / 2;
         const rows = Math.ceil(toShow.length / cols);
         const offsetZ = -((rows - 1) * stepZ) / 2;
