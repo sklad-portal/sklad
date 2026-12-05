@@ -84,6 +84,7 @@
             <button class="btn" onclick="document.getElementById('abcFile').click()">📂 Загрузить Excel / CSV из 1С</button>
             <input type="file" id="abcFile" accept=".xlsx,.xls,.csv,.txt" style="display:none;" onchange="handleAbcUpload(event)">
             <button class="btn btn-outline" onclick="loadDemoData()">🔄 Демо-база</button>
+            <button class="btn btn-outline" style="color:#dc2626; border-color:#fecaca; background:#fef2f2;" onclick="clearAbcData()">🗑️ Очистить</button>
             <div style="display:flex; align-items:center; gap:6px; background:#eff6ff; padding:4px 10px; border-radius:7px; border:1px solid #bfdbfe;">
                 <span style="font-size:12px; font-weight:700; color:#1d4ed8;">Лог. группа:</span>
                 <select id="logGroupFilter" onchange="onLogGroupChange()" style="padding:3px 6px; border:1px solid #93c5fd; border-radius:5px; font-size:12px; font-weight:700; color:#0f172a; background:#fff;">
@@ -322,8 +323,24 @@
                 <b>${lblC}</b> — редкие обращения (менее 5% заданий). Перенести на верхние ярусы или в глубину склада.
             </div>`;
     }
+    function clearAbcData() {
+        allRawItems = [];
+        analyzedItems = [];
+        currentFilter = 'ALL';
+        const fileInp = document.getElementById('abcFile');
+        if (fileInp) fileInp.value = '';
+        const sel = document.getElementById('logGroupFilter');
+        if (sel) sel.innerHTML = '<option value="ALL">Все группы (0)</option>';
+        document.getElementById('tblTitle').textContent = 'Детализация по номенклатуре (НС)';
+        recalcCurrent();
+    }
+
     function renderTable() {
         const list = currentFilter === 'ALL' ? analyzedItems : analyzedItems.filter(i => i.group === currentFilter);
+        if (list.length === 0) {
+            document.getElementById('abcTbody').innerHTML = `<tr><td colspan="8" style="text-align:center; padding:28px; color:#64748b;">Лист пуст. Загрузите выгрузку Excel / CSV из 1С или нажмите «Демо-база».</td></tr>`;
+            return;
+        }
         const rules = abcMode === '1f' ? SINGLE_ZONE_RULES : ZONE_RULES;
         document.getElementById('abcTbody').innerHTML = list.map(it => `
             <tr>
@@ -415,7 +432,7 @@
         a.click();
     }
 
-    loadDemoData(true);
+    clearAbcData();
 </script>
 </body>
 </html>
