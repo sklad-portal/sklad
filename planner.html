@@ -2767,8 +2767,12 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             }
         }
 
-        addDimLine3D(tWorldGroup, -cx, -cz - 0.9, cx, -cz - 0.9, whLength, 0x475569, '#ffffff', '#94a3b8', '#0f172a');
-        addDimLine3D(tWorldGroup, -cx - 0.9, -cz, -cx - 0.9, cz, whWidth, 0x475569, '#ffffff', '#94a3b8', '#0f172a');
+        const hasTopCut = cutRects3d.some(c => c.y <= 0.01);
+        const hasLeftCut = cutRects3d.some(c => c.x <= 0.01);
+        const dimZPos = hasTopCut ? (cz + 0.9) : (-cz - 0.9);
+        const dimXPos = hasLeftCut ? (cx + 0.9) : (-cx - 0.9);
+        addDimLine3D(tWorldGroup, -cx, dimZPos, cx, dimZPos, whLength, 0x475569, '#ffffff', '#94a3b8', '#0f172a');
+        addDimLine3D(tWorldGroup, dimXPos, -cz, dimXPos, cz, whWidth, 0x475569, '#ffffff', '#94a3b8', '#0f172a');
 
         const racks = active.racks;
         if (p.showRowGaps && racks.length > 0) {
