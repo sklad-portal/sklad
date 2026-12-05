@@ -354,8 +354,8 @@
             let bestFit = null;
 
             for (const ori of orientations) {
-                const cellsX = Math.max(1, Math.ceil((ori.bL + 4) / STEP));
-                const cellsZ = Math.max(1, Math.ceil((ori.bW + 4) / STEP));
+                const cellsX = Math.max(1, Math.ceil((ori.bL - 1) / STEP));
+                const cellsZ = Math.max(1, Math.ceil((ori.bW - 1) / STEP));
                 if (cellsX > gridX || cellsZ > gridZ) continue;
                 const totalCells = cellsX * cellsZ;
 
