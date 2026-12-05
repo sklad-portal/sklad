@@ -68,7 +68,7 @@
 <div class="topbar">
     <div style="display:flex; align-items:center; gap:12px;">
         <a href="index.html" class="back-btn">← Портал</a>
-        <h1>📊 Двухфакторный ABC-анализ склада (Отборы × Штуки)</h1>
+        <h1 id="pageMainTitle">📊 Двухфакторный ABC-анализ склада (Отборы × Штуки)</h1>
     </div>
     <button class="btn btn-green" onclick="exportAbcCSV()">⬇ Выгрузить результат в Excel (CSV)</button>
 </div>
@@ -76,6 +76,10 @@
 <div class="wrap">
     <div class="toolbar">
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <div style="display:flex; background:#e2e8f0; padding:3px; border-radius:7px; gap:3px;">
+                <button class="btn" id="btnMode2F" onclick="setAbcMode('2f')" style="padding:5px 10px;">⚖️ Двухфакторный (Отборы × Шт.)</button>
+                <button class="btn btn-outline" id="btnMode1F" onclick="setAbcMode('1f')" style="padding:5px 10px; border:none; background:transparent; color:#64748b;">📊 Однофакторный (Отборы)</button>
+            </div>
             <button class="btn btn-outline" onclick="downloadAbcTemplate()">📥 Шаблон CSV</button>
             <button class="btn" onclick="document.getElementById('abcFile').click()">📂 Загрузить Excel / CSV из 1С</button>
             <input type="file" id="abcFile" accept=".xlsx,.xls,.csv,.txt" style="display:none;" onchange="handleAbcUpload(event)">
@@ -86,6 +90,7 @@
                     <option value="ALL">Все группы</option>
                 </select>
             </div>
+        </div>
         </div>
         <div class="thresholds">
             <span>Порог A (%): <input type="number" id="thrA" value="80" min="50" max="95" onchange="recalcCurrent()"></span>
@@ -125,6 +130,30 @@
     let allRawItems = [];
     let analyzedItems = [];
     let currentFilter = 'ALL';
+        let abcMode = '2f'; // '2f' — двухфакторный, '1f' — однофакторный (только отборы)
+
+    const SINGLE_ZONE_RULES = {
+        A: { cls: 'c-ax', zone: 'Золотая зона у ворот (1–2 ярус)', color: '#dcfce7', desc: 'Группа A (до 80% всех отборов) — максимальная частота обращений. Размещать на нижних ярусах у зоны отгрузки.' },
+        B: { cls: 'c-bx', zone: 'Центральная зона стеллажей (2–3 ярус)', color: '#e0f2fe', desc: 'Группа B (80–95% отборов) — средняя частота обращений. Размещать в центральной части склада.' },
+        C: { cls: 'c-cz', zone: 'Верхние ярусы и дальние ряды (4 ярус)', color: '#fee2e2', desc: 'Группа C (свыше 95% отборов) — редкие обращения. Перенести на верхние ярусы или в глубину склада.' }
+    };
+
+    function setAbcMode(mode) {
+        abcMode = mode;
+        currentFilter = 'ALL';
+        const b2 = document.getElementById('btnMode2F');
+        const b1 = document.getElementById('btnMode1F');
+        if (mode === '2f') {
+            b2.style.cssText = 'padding:5px 10px; background:#fff; color:#2563eb; box-shadow:0 1px 3px rgba(0,0,0,0.12);';
+            b1.style.cssText = 'padding:5px 10px; background:transparent; color:#64748b; border:none;';
+            document.getElementById('pageMainTitle').textContent = '📊 Двухфакторный ABC-анализ склада (Отборы × Штуки)';
+        } else {
+            b1.style.cssText = 'padding:5px 10px; background:#fff; color:#2563eb; box-shadow:0 1px 3px rgba(0,0,0,0.12);';
+            b2.style.cssText = 'padding:5px 10px; background:transparent; color:#64748b; border:none;';
+            document.getElementById('pageMainTitle').textContent = '📊 Однофакторный ABC-анализ склада (По кол-ву отборов)';
+        }
+        recalcCurrent();
+    }
 
     const ZONE_RULES = {
         AA: { cls: 'c-ax', zone: 'Золотая зона (1–2 ярус у ворот)', color: '#dcfce7', desc: 'Лидеры и по частоте обращений, и по объёму в штуках. Ставить на нижние ярусы ближайших к экспедиции рядов.' },
@@ -206,8 +235,13 @@
         analyzedItems = subset.map(it => {
             const pInfo = picksMap[it._uid];
             const qInfo = qtyMap[it._uid];
-            const group = pInfo.grade + qInfo.grade;
-            return { ...it, picksCum: pInfo.cum, qtyCum: qInfo.cum, group, zone: ZONE_RULES[group].zone };
+            if (abcMode === '1f') {
+                const group = pInfo.grade;
+                return { ...it, picksCum: pInfo.cum, qtyCum: qInfo.cum, group, zone: SINGLE_ZONE_RULES[group].zone };
+            } else {
+                const group = pInfo.grade + qInfo.grade;
+                return { ...it, picksCum: pInfo.cum, qtyCum: qInfo.cum, group, zone: ZONE_RULES[group].zone };
+            }
         }).sort((a, b) => b.cntPicks - a.cntPicks || b.sumQty - a.sumQty);
 
         document.getElementById('cntAll').textContent = analyzedItems.length;
@@ -215,9 +249,39 @@
         renderZoneSummary();
         renderTable();
     }
+
     function renderMatrix() {
         const grid = document.getElementById('matrixGrid');
-        let html = `<div></div><div class="m-head">A (Штуки: до 80%)</div><div class="m-head">B (Штуки: 80–95%)</div><div class="m-head">C (Штуки: &gt;95%)</div>`;
+        const titleEl = grid.previousElementSibling;
+        const thrA = parseFloat(document.getElementById('thrA').value) || 80;
+        const thrB = parseFloat(document.getElementById('thrB').value) || 95;
+
+        if (abcMode === '1f') {
+            if (titleEl) titleEl.textContent = 'Однофакторная классификация ABC (По частоте отборов / заданий)';
+            grid.style.gridTemplateColumns = '1fr';
+            const defs = [
+                { g: 'A', label: `Группа A (Лидеры: до ${thrA}% отборов)` },
+                { g: 'B', label: `Группа B (Средние: ${thrA}–${thrB}% отборов)` },
+                { g: 'C', label: `Группа C (Редкие: свыше ${thrB}% отборов)` }
+            ];
+            grid.innerHTML = defs.map(d => {
+                const items = analyzedItems.filter(it => it.group === d.g);
+                const pct = analyzedItems.length ? ((items.length / analyzedItems.length) * 100).toFixed(1) : '0.0';
+                const sumPicks = items.reduce((s, x) => s + x.cntPicks, 0);
+                const activeCls = currentFilter === d.g ? 'active' : '';
+                return `
+                    <div class="cell ${SINGLE_ZONE_RULES[d.g].cls} ${activeCls}" onclick="filterGroup('${d.g}')" style="padding:13px 14px;">
+                        <div class="c-top"><span>${d.label}</span><span>${items.length} НС (${pct}%)</span></div>
+                        <div class="c-stat">Всего заданий на отбор: <b>${sumPicks.toLocaleString('ru-RU')}</b></div>
+                        <div class="c-zone">→ ${SINGLE_ZONE_RULES[d.g].zone}</div>
+                    </div>`;
+            }).join('');
+            return;
+        }
+
+        if (titleEl) titleEl.textContent = 'Матрица ABC (Частота отборов) × ABC (Сумма отбора в шт.)';
+        grid.style.gridTemplateColumns = '40px repeat(3, 1fr)';
+        let html = `<div></div><div class="m-head">A (Штуки: до ${thrA}%)</div><div class="m-head">B (Штуки: ${thrA}–${thrB}%)</div><div class="m-head">C (Штуки: &gt;${thrB}%)</div>`;
         ['A', 'B', 'C'].forEach(row => {
             html += `<div class="m-row-lbl">${row}<br><span style="font-size:9px;font-weight:500;">отб.</span></div>`;
             ['A', 'B', 'C'].forEach(col => {
@@ -238,31 +302,51 @@
     }
 
     function renderZoneSummary() {
-        const gold = analyzedItems.filter(i => ['AA', 'AB', 'AC'].includes(i.group)).length;
-        const mid = analyzedItems.filter(i => ['BA', 'BB', 'BC'].includes(i.group)).length;
-        const far = analyzedItems.filter(i => ['CA', 'CB', 'CC'].includes(i.group)).length;
+        const gold = analyzedItems.filter(i => ['AA', 'AB', 'AC', 'A'].includes(i.group)).length;
+        const mid = analyzedItems.filter(i => ['BA', 'BB', 'BC', 'B'].includes(i.group)).length;
+        const far = analyzedItems.filter(i => ['CA', 'CB', 'CC', 'C'].includes(i.group)).length;
+        const lblA = abcMode === '1f' ? 'Группа A' : 'Сегменты AA, AB, AC';
+        const lblB = abcMode === '1f' ? 'Группа B' : 'Сегменты BA, BB, BC';
+        const lblC = abcMode === '1f' ? 'Группа C' : 'Сегменты CA, CB, CC';
         document.getElementById('zoneSummary').innerHTML = `
             <div class="z-box" style="border-color:#16a34a;">
                 <strong>🟢 Золотая зона у ворот отгрузки (${gold} поз.)</strong>
-                Сегменты <b>AA, AB, AC</b> — дают до 80% всех обращений на отбор. Разместить на 1–2 ярусах ближайших к экспедиции рядов.
+                <b>${lblA}</b> — дают до 80% всех обращений на отбор. Разместить на 1–2 ярусах ближайших к экспедиции рядов.
             </div>
             <div class="z-box" style="border-color:#2563eb;">
                 <strong>🔵 Центральная зона стеллажей (${mid} поз.)</strong>
-                Сегменты <b>BA, BB, BC</b> — средняя частота обращений. Размещать в середине склада на 2–3 ярусах.
+                <b>${lblB}</b> — средняя частота обращений. Размещать в середине склада на 2–3 ярусах.
             </div>
             <div class="z-box" style="border-color:#f59e0b;">
                 <strong>🟠 Верхние ярусы и дальние ряды (${far} поз.)</strong>
-                Сегменты <b>CA, CB, CC</b> — редкие обращения (менее 5% заданий). Перенести на верхние ярусы или в глубину склада.
+                <b>${lblC}</b> — редкие обращения (менее 5% заданий). Перенести на верхние ярусы или в глубину склада.
             </div>`;
     }
 
     function filterGroup(g) {
         currentFilter = (currentFilter === g && g !== 'ALL') ? 'ALL' : g;
+        const rules = abcMode === '1f' ? SINGLE_ZONE_RULES : ZONE_RULES;
         document.getElementById('tblTitle').textContent = currentFilter === 'ALL'
             ? `Детализация по номенклатуре (${analyzedItems.length} поз.)`
-            : `Сегмент ${currentFilter} — ${ZONE_RULES[currentFilter].desc}`;
+            : `Сегмент ${currentFilter} — ${rules[currentFilter].desc}`;
         renderMatrix();
         renderTable();
+    }
+
+    function renderTable() {
+        const list = currentFilter === 'ALL' ? analyzedItems : analyzedItems.filter(i => i.group === currentFilter);
+        const rules = abcMode === '1f' ? SINGLE_ZONE_RULES : ZONE_RULES;
+        document.getElementById('abcTbody').innerHTML = list.map(it => `
+            <tr>
+                <td><b>${it.ns}</b></td>
+                <td>${it.unit}</td>
+                <td>${it.logGroup}</td>
+                <td><b>${it.cntPicks}</b></td>
+                <td>${it.sumQty}</td>
+                <td>${it.picksCum.toFixed(1)}%</td>
+                <td><span class="badge" style="background:${rules[it.group].color};">${it.group}</span></td>
+                <td>${it.zone}</td>
+            </tr>`).join('');
     }
 
     function renderTable() {
