@@ -343,6 +343,14 @@
                 orientations.push({ bL: Math.min(effL, u.d), bW: Math.min(effW, u.w), bH: Math.min(maxCargoH, u.h) });
             }
 
+            // Приоритет ориентации, дающей максимум штук на одном слое (например, 4 шт вместо 3 шт)
+            orientations.sort((a, b) => {
+                const capA = Math.floor(effL / a.bL) * Math.floor(effW / a.bW);
+                const capB = Math.floor(effL / b.bL) * Math.floor(effW / b.bW);
+                return capB - capA;
+            });
+            orientations.forEach((o, i) => { o.prioPenalty = i * 5; });
+
             let bestFit = null;
 
             for (const ori of orientations) {
@@ -373,7 +381,7 @@
                         if (maxBaseZ + ori.bH > maxH + 1) continue;
                         if (countAtMax / totalCells < 0.75) continue;
 
-                        const score = maxBaseZ * 10000 + gz * 100 + gx;
+                        const score = maxBaseZ * 10000 + ori.prioPenalty * 1000 + gz * 100 + gx;
                         if (!bestFit || score < bestFit.score) {
                             bestFit = { score, gx, gz, cellsX, cellsZ, maxBaseZ, ori };
                         }
