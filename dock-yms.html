@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>График доковых ворот и приёмки (YMS)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --bg: #f1f5f9; --panel: #ffffff; --primary: #2563eb; --success: #16a34a;
+            --warning: #d97706; --danger: #dc2626; --text: #0f172a; --muted: #64748b; --border: #cbd5e1;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+        .topbar {
+            background: var(--panel); border-bottom: 1px solid var(--border); padding: 12px 24px;
+            display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+        }
+        .back-btn {
+            background: #f1f5f9; border: 1px solid var(--border); border-radius: 6px; padding: 6px 11px;
+            font-size: 12px; font-weight: 700; color: var(--text); text-decoration: none;
+        }
+        .back-btn:hover { background: #e2e8f0; }
+        .topbar h1 { font-size: 16px; font-weight: 800; }
+        .wrap { max-width: 1320px; width: 100%; margin: 18px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 16px; }
+        .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+        .k-card {
+            background: var(--panel); border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px;
+            border-left: 5px solid var(--primary); display: flex; flex-direction: column; gap: 3px;
+        }
+        .k-title { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted); }
+        .k-val { font-size: 22px; font-weight: 800; }
+        .k-sub { font-size: 11px; font-weight: 700; color: var(--muted); }
+        .card { background: var(--panel); border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+        .card-title { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+        .form-grid { display: grid; grid-template-columns: 1.2fr 1.2fr 1fr 1fr 0.8fr 0.9fr 1.1fr auto; gap: 8px; align-items: end; }
+        .inp { display: flex; flex-direction: column; gap: 3px; }
+        label { font-size: 11px; font-weight: 600; color: var(--muted); }
+        input, select {
+            width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; color: var(--text); background: #fff;
+        }
+        .btn {
+            background: var(--primary); color: #fff; border: none; padding: 7px 12px; border-radius: 7px;
+            font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+        }
+        .btn-green { background: var(--success); }
+        .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+        .btn-red { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+        .timeline-wrap { overflow-x: auto; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; }
+        .tl-grid { min-width: 1050px; display: flex; flex-direction: column; }
+        .tl-head { display: flex; background: #f8fafc; border-bottom: 1.5px solid #cbd5e1; font-size: 11px; font-weight: 800; color: var(--muted); }
+        .tl-dock-col { width: 170px; flex-shrink: 0; padding: 8px 10px; border-right: 1px solid #cbd5e1; }
+        .tl-hours { flex: 1; display: grid; grid-template-columns: repeat(14, 1fr); }
+        .tl-h-cell { padding: 8px 4px; text-align: center; border-right: 1px solid #e2e8f0; }
+        .tl-row { display: flex; border-bottom: 1px solid #e2e8f0; min-height: 54px; align-items: stretch; }
+        .tl-track { flex: 1; position: relative; background: repeating-linear-gradient(to right, transparent, transparent calc(100%/14 - 1px), #f1f5f9 calc(100%/14)); }
+        .slot-bar {
+            position: absolute; top: 6px; bottom: 6px; border-radius: 6px; padding: 3px 7px;
+            font-size: 11px; font-weight: 700; color: #fff; overflow: hidden; white-space: nowrap;
+            text-overflow: ellipsis; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.12);
+            display: flex; flex-direction: column; justify-content: center;
+        }
+        .slot-in { background: #2563eb; border: 1px solid #1d4ed8; }
+        .slot-out { background: #16a34a; border: 1px solid #15803d; }
+        .slot-conflict { background: #dc2626 !important; border: 2px solid #7f1d1d !important; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.82; } }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th { text-align: left; padding: 8px; border-bottom: 1.5px solid #cbd5e1; font-size: 11px; color: var(--muted); }
+        td { padding: 7px 8px; border-bottom: 1px solid #f1f5f9; }
+        .badge { padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 800; }
+        @media (max-width: 1024px) { .kpi-row { grid-template-columns: 1fr 1fr; } .form-grid { grid-template-columns: 1fr 1fr; } }
+    </style>
+</head>
+<body>
+
+<div class="topbar">
+    <div style="display:flex; align-items:center; gap:12px;">
+        <a href="index.html" class="back-btn">← Портал</a>
+        <h1>🕒 График доковых ворот и приёмки / отгрузки (YMS)</h1>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-outline" onclick="downloadYmsTemplate()">📥 Шаблон Excel (CSV)</button>
+        <button class="btn" onclick="document.getElementById('ymsFile').click()">📂 Загрузить график (.xlsx / .csv)</button>
+        <input type="file" id="ymsFile" accept=".xlsx,.xls,.csv,.txt" style="display:none;" onchange="handleYmsUpload(event)">
+        <button class="btn btn-outline" onclick="loadDemoYms()">🔄 Демо-смена</button>
+        <button class="btn btn-red" onclick="clearYms()">🗑️ Очистить</button>
+        <button class="btn btn-green" onclick="exportYmsCSV()">⬇ Выгрузить смену</button>
+    </div>
+</div>
+
+<div class="wrap">
+    <div class="kpi-row">
+        <div class="k-card" style="border-left-color:#2563eb;">
+            <div class="k-title">Машин в графике</div>
+            <div class="k-val" id="kpiCars">0</div>
+            <div class="k-sub" id="kpiCarsSub">Приёмка: 0 • Отгрузка: 0</div>
+        </div>
+        <div class="k-card" style="border-left-color:#16a34a;">
+            <div class="k-title">Общий паллетопоток</div>
+            <div class="k-val" id="kpiPallets">0 пал.</div>
+            <div class="k-sub">За смену (08:00 – 22:00)</div>
+        </div>
+        <div class="k-card" style="border-left-color:#7c3aed;">
+            <div class="k-title">Загрузка ворот</div>
+            <div class="k-val" id="kpiUtil">0%</div>
+            <div class="k-sub" id="kpiUtilSub">Активных доков: 4</div>
+        </div>
+        <div class="k-card" style="border-left-color:#dc2626;">
+            <div class="k-title">Конфликты слотов</div>
+            <div class="k-val" id="kpiConflicts" style="color:#16a34a;">0</div>
+            <div class="k-sub" id="kpiConfSub">Очередей на воротах нет</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">
+            <span>Добавить машину в график ворот (авторасчёт длительности по нормативу)</span>
+            <div style="display:flex; gap:6px; align-items:center;">
+                <input type="text" id="newDockName" placeholder="Название дока..." style="width:140px; padding:4px 7px;">
+                <button class="btn btn-outline" style="padding:4px 9px; font-size:11px;" onclick="addDock()">+ Добавить док</button>
+            </div>
+        </div>
+        <div class="form-grid">
+            <div class="inp"><label>Поставщик / Клиент / Авто</label><input type="text" id="inCarrier" placeholder="Напр. ТК Деловые Линии"></div>
+            <div class="inp">
+                <label>Док (Ворота)</label>
+                <select id="inDock"></select>
+            </div>
+            <div class="inp">
+                <label>Операция</label>
+                <select id="inOp">
+                    <option value="IN">📥 Приёмка</option>
+                    <option value="OUT">📤 Отгрузка</option>
+                </select>
+            </div>
+            <div class="inp">
+                <label>Способ выгрузки</label>
+                <select id="inMethod">
+                    <option value="mech">🚜 Паллеты (механиз.)</option>
+                    <option value="hand">📦 Навал / Ручная</option>
+                </select>
+            </div>
+            <div class="inp"><label>Паллет (шт)</label><input type="number" id="inPals" value="20" min="1" max="66"></div>
+            <div class="inp"><label>Начало (чч:мм)</label><input type="time" id="inStart" value="09:00" min="08:00" max="21:30"></div>
+            <div class="inp"><label>Длительность (мин, авто=0)</label><input type="number" id="inDur" value="0" min="0" max="480" step="15"></div>
+            <button class="btn" onclick="addSlot()">+ Записать ТС</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">
+            <span>Визуальный таймлайн доковых ворот (08:00 — 22:00)</span>
+            <span style="font-size:11px; font-weight:700;">🟦 Приёмка &nbsp; 🟩 Отгрузка &nbsp; 🟥 Конфликт времени на воротах</span>
+        </div>
+        <div class="timeline-wrap">
+            <div class="tl-grid" id="timelineGrid"></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-title"><span>Реестр запланированных машин</span><span id="tblCnt">Записей: 0</span></div>
+        <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Окно времени</th><th>Док</th><th>Операция</th><th>Перевозчик / Контрагент</th>
+                        <th>Паллет</th><th>Способ</th><th>Норматив (мин)</th><th>Статус</th><th></th>
+                    </tr>
+                </thead>
+                <tbody id="ymsTbody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+    function handleYmsUpload(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            const buf = new Uint8Array(evt.target.result);
+            let rows = [];
+            if (typeof XLSX !== 'undefined' && ((buf[0] === 0x50 && buf[1] === 0x4B) || /\.xlsx?$/i.test(file.name))) {
+                const wb = XLSX.read(buf, { type: 'array' });
+                rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+            } else {
+                let text = new TextDecoder('utf-8').decode(buf);
+                if (text.includes('\uFFFD')) text = new TextDecoder('windows-1251').decode(buf);
+                rows = text.split(/\r?\n/).filter(l => l.trim() !== '').map(l => l.split(l.includes(';') ? ';' : ',').map(s => s.replace(/^"|"$/g, '').trim()));
+            }
+            const parsed = [];
+            for (let i = 1; i < rows.length; i++) {
+                const c = rows[i];
+                if (!c || c.length < 4 || !String(c[0]).trim()) continue;
+                const startStr = String(c[0]).trim();
+                const dock = String(c[1] || docks[0]).trim();
+                if (!docks.includes(dock)) docks.push(dock);
+                const op = String(c[2] || '').toLowerCase().includes('отгр') ? 'OUT' : 'IN';
+                const carrier = String(c[3] || `Рейс ${i}`).trim();
+                const pallets = Math.max(1, parseInt(c[4]) || 20);
+                const method = String(c[5] || '').toLowerCase().includes('нав') || String(c[5] || '').toLowerCase().includes('руч') ? 'hand' : 'mech';
+                const customDur = parseInt(c[6]) || 0;
+                parsed.push({ id: Date.now() + i, carrier, dock, op, method, pallets, startMins: timeToMins(startStr), duration: calcNormDuration(pallets, method, customDur) });
+            }
+            if (parsed.length === 0) return alert('Не удалось распознать строки графика.');
+            slots = parsed;
+            renderAllYms();
+            e.target.value = '';
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function exportYmsCSV() {
+        if (slots.length === 0) return;
+        const rows = [['Окно времени', 'Док', 'Операция', 'Перевозчик', 'Паллет (шт)', 'Способ', 'Норматив (мин)', 'Конфликт']];
+        slots.forEach(s => rows.push([`${minsToTime(s.startMins)}-${minsToTime(s.startMins + s.duration)}`, s.dock, s.op === 'IN' ? 'Приёмка' : 'Отгрузка', s.carrier, s.pallets, s.method === 'hand' ? 'Навал' : 'Мех', s.duration, s.hasConflict ? 'ДА' : 'Нет']));
+        const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+        a.download = `Grafik_Vorot_YMS_${slots.length}_TS.csv`;
+        a.click();
+    }
+
+    renderAllYms();
+</script>
+</body>
+</html>
