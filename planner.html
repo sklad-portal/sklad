@@ -2515,9 +2515,45 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         const { whLength, whWidth, p, active, rooms, pillars, gates } = lastState;
         const cx = whLength / 2, cz = whWidth / 2;
 
-        const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(whLength, whWidth), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.85, metalness: 0.05 }));
-        floorMesh.rotation.x = -Math.PI / 2; floorMesh.receiveShadow = true;
-        tWorldGroup.add(floorMesh);
+        const cutRects3d = active.cutRects || getShapeCutoutRects(whLength, whWidth);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.85, metalness: 0.05 });
+        if (cutRects3d.length === 0) {
+            const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(whLength, whWidth), floorMat);
+            floorMesh.rotation.x = -Math.PI / 2; floorMesh.receiveShadow = true;
+            tWorldGroup.add(floorMesh);
+        } else {
+            // Разбиваем пол по X на полосы с учётом вырезов, чтобы вырез был полностью пустым
+            const xs = new Set([0, whLength]);
+            cutRects3d.forEach(c => { xs.add(c.x); xs.add(c.x + c.w); });
+            const sortedX = Array.from(xs).sort((a, b) => a - b);
+            for (let i = 0; i < sortedX.length - 1; i++) {
+                const xA = sortedX[i], xB = sortedX[i + 1];
+                if (xB - xA <= 0.01) continue;
+                const midX = (xA + xB) / 2;
+                let ySegs = [[0, whWidth]];
+                cutRects3d.forEach(c => {
+                    if (midX > c.x && midX < c.x + c.w) {
+                        const next = [];
+                        ySegs.forEach(([y0, y1]) => {
+                            if (c.y + c.h <= y0 || c.y >= y1) next.push([y0, y1]);
+                            else {
+                                if (c.y > y0) next.push([y0, c.y]);
+                                if (c.y + c.h < y1) next.push([c.y + c.h, y1]);
+                            }
+                        });
+                        ySegs = next;
+                    }
+                });
+                ySegs.forEach(([yA, yB]) => {
+                    if (yB - yA <= 0.01) return;
+                    const patch = new THREE.Mesh(new THREE.PlaneGeometry(xB - xA, yB - yA), floorMat);
+                    patch.rotation.x = -Math.PI / 2;
+                    patch.position.set((xA + xB) / 2 - cx, 0, (yA + yB) / 2 - cz);
+                    patch.receiveShadow = true;
+                    tWorldGroup.add(patch);
+                });
+            }
+        }
 
         if (p.gridStep > 0) {
             const gridPts = [];
@@ -2663,26 +2699,52 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         if (p.showWalls3d) {
             const wh = p.wallHeight;
             const wallMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
-            const wFront = new THREE.Mesh(new THREE.PlaneGeometry(whLength, wh), wallMat); wFront.position.set(0, wh / 2, cz);
-            const wBack = new THREE.Mesh(new THREE.PlaneGeometry(whLength, wh), wallMat); wBack.position.set(0, wh / 2, -cz);
-            const wLeft = new THREE.Mesh(new THREE.PlaneGeometry(whWidth, wh), wallMat); wLeft.rotation.y = Math.PI / 2; wLeft.position.set(-cx, wh / 2, 0);
-            const wRight = new THREE.Mesh(new THREE.PlaneGeometry(whWidth, wh), wallMat); wRight.rotation.y = Math.PI / 2; wRight.position.set(cx, wh / 2, 0);
-            tWorldGroup.add(wFront, wBack, wLeft, wRight);
-            const wire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(whLength, wh, whWidth)), new THREE.LineBasicMaterial({ color: 0x334155 }));
-            wire.position.set(0, wh / 2, 0); tWorldGroup.add(wire);
-        }
-        // 3D Вырезы сложной формы склада (Г / П / Т)
-        const cutRects3d = active.cutRects || getShapeCutoutRects(whLength, whWidth);
-        if (cutRects3d.length > 0) {
-            const cutFillMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 1.0 });
-            const cutWallMat = new THREE.MeshStandardMaterial({ color: 0x64748b, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+            const edgeMat = new THREE.LineBasicMaterial({ color: 0x334155 });
+
+            const addWallSeg = (x1, z1, x2, z2) => {
+                const len = Math.hypot(x2 - x1, z2 - z1);
+                if (len <= 0.05) return;
+                const ang = Math.atan2(z2 - z1, x2 - x1);
+                const wMesh = new THREE.Mesh(new THREE.PlaneGeometry(len, wh), wallMat);
+                wMesh.position.set((x1 + x2) / 2 - cx, wh / 2, (z1 + z2) / 2 - cz);
+                wMesh.rotation.y = -ang;
+                const wWire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(len, wh)), edgeMat);
+                wWire.position.copy(wMesh.position);
+                wWire.rotation.copy(wMesh.rotation);
+                tWorldGroup.add(wMesh, wWire);
+            };
+
+            const subSegs = (total, cuts) => {
+                let segs = [[0, total]];
+                cuts.forEach(([c0, c1]) => {
+                    const next = [];
+                    segs.forEach(([s0, s1]) => {
+                        if (c1 <= s0 || c0 >= s1) next.push([s0, s1]);
+                        else {
+                            if (c0 > s0) next.push([s0, c0]);
+                            if (c1 < s1) next.push([c1, s1]);
+                        }
+                    });
+                    segs = next;
+                });
+                return segs;
+            };
+
+            const topCuts = cutRects3d.filter(c => c.y <= 0.01).map(c => [c.x, c.x + c.w]);
+            const botCuts = cutRects3d.filter(c => c.y + c.h >= whWidth - 0.01).map(c => [c.x, c.x + c.w]);
+            const leftCuts = cutRects3d.filter(c => c.x <= 0.01).map(c => [c.y, c.y + c.h]);
+            const rightCuts = cutRects3d.filter(c => c.x + c.w >= whLength - 0.01).map(c => [c.y, c.y + c.h]);
+
+            subSegs(whLength, topCuts).forEach(([a, b]) => addWallSeg(a, 0, b, 0));
+            subSegs(whLength, botCuts).forEach(([a, b]) => addWallSeg(a, whWidth, b, whWidth));
+            subSegs(whWidth, leftCuts).forEach(([a, b]) => addWallSeg(0, a, 0, b));
+            subSegs(whWidth, rightCuts).forEach(([a, b]) => addWallSeg(whLength, a, whLength, b));
+
             cutRects3d.forEach(cr => {
-                const cBox = new THREE.Mesh(new THREE.BoxGeometry(cr.w, p.wallHeight + 0.1, cr.h), cutWallMat);
-                cBox.position.set(cr.x - cx + cr.w / 2, p.wallHeight / 2, cr.y - cz + cr.h / 2);
-                const cFloorPatch = new THREE.Mesh(new THREE.PlaneGeometry(cr.w + 0.05, cr.h + 0.05), cutFillMat);
-                cFloorPatch.rotation.x = -Math.PI / 2;
-                cFloorPatch.position.set(cr.x - cx + cr.w / 2, 0.012, cr.y - cz + cr.h / 2);
-                tWorldGroup.add(cBox, cFloorPatch);
+                if (cr.y > 0.01) addWallSeg(cr.x, cr.y, cr.x + cr.w, cr.y);
+                if (cr.y + cr.h < whWidth - 0.01) addWallSeg(cr.x, cr.y + cr.h, cr.x + cr.w, cr.y + cr.h);
+                if (cr.x > 0.01) addWallSeg(cr.x, cr.y, cr.x, cr.y + cr.h);
+                if (cr.x + cr.w < whLength - 0.01) addWallSeg(cr.x + cr.w, cr.y, cr.x + cr.w, cr.y + cr.h);
             });
         }
 
