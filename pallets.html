@@ -791,15 +791,16 @@
             // Расстановка паллет внутри кузова
             const slice = packedPallets.slice(t * tr.cap, (t + 1) * tr.cap);
             const isFinMode = (trKey === 'fin26');
-            const rowsAcross = isFinMode ? 2 : 3;
-            const rotY = isFinMode ? 0 : Math.PI / 2;
-            const slotL = isFinMode ? 1.22 : 0.82;
-            const slotW = isFinMode ? 1.02 : 1.22;
+            const isGazel = (trKey === 'gazel6');
+            const rowsAcross = (isFinMode || isGazel) ? 2 : 3;
+            const rotY = 0;
+            const slotL = 1.22;
+            const slotW = isFinMode ? 1.04 : 0.81;
 
             slice.forEach((p, i) => {
                 const colIdx = Math.floor(i / rowsAcross);
                 const rowIdx = i % rowsAcross;
-                const px = -tr.len / 2 + 0.15 + slotL / 2 + colIdx * slotL;
+                const px = -tr.len / 2 + 0.12 + slotL / 2 + colIdx * slotL;
                 const pz = tz - ((rowsAcross - 1) * slotW) / 2 + rowIdx * slotW;
                 renderPalletMeshGroup(p, px, deckY, pz, rotY, palMat, boxMats, false);
             });
