@@ -792,18 +792,35 @@
             const slice = packedPallets.slice(t * tr.cap, (t + 1) * tr.cap);
             const isFinMode = (trKey === 'fin26');
             const isGazel = (trKey === 'gazel6');
-            const rowsAcross = (isFinMode || isGazel) ? 2 : 3;
-            const rotY = 0;
-            const slotL = 1.22;
-            const slotW = isFinMode ? 1.04 : 0.81;
 
-            slice.forEach((p, i) => {
-                const colIdx = Math.floor(i / rowsAcross);
-                const rowIdx = i % rowsAcross;
-                const px = -tr.len / 2 + 0.12 + slotL / 2 + colIdx * slotL;
-                const pz = tz - ((rowsAcross - 1) * slotW) / 2 + rowIdx * slotW;
-                renderPalletMeshGroup(p, px, deckY, pz, rotY, palMat, boxMats, false);
-            });
+            if (isFinMode) {
+                slice.forEach((p, i) => {
+                    const rowIdx = i % 2;
+                    if (i < 16) {
+                        const colIdx = Math.floor(i / 2);
+                        const px = -tr.len / 2 + 0.08 + 0.60 + colIdx * 1.20;
+                        const pz = tz + (rowIdx === 0 ? -0.52 : 0.52);
+                        renderPalletMeshGroup(p, px, deckY, pz, 0, palMat, boxMats, false);
+                    } else {
+                        const crossIdx = i - 16;
+                        const colIdx = Math.floor(crossIdx / 2);
+                        const px = -tr.len / 2 + 9.68 + 0.50 + colIdx * 1.00;
+                        const pz = tz + (rowIdx === 0 ? -0.61 : 0.61);
+                        renderPalletMeshGroup(p, px, deckY, pz, Math.PI / 2, palMat, boxMats, false);
+                    }
+                });
+            } else {
+                const rowsAcross = isGazel ? 2 : 3;
+                const slotL = 1.21;
+                const slotW = 0.81;
+                slice.forEach((p, i) => {
+                    const colIdx = Math.floor(i / rowsAcross);
+                    const rowIdx = i % rowsAcross;
+                    const px = -tr.len / 2 + 0.12 + slotL / 2 + colIdx * slotL;
+                    const pz = tz - ((rowsAcross - 1) * slotW) / 2 + rowIdx * slotW;
+                    renderPalletMeshGroup(p, px, deckY, pz, 0, palMat, boxMats, false);
+                });
+            }
         }
     }
     function downloadSpecTemplate() {
