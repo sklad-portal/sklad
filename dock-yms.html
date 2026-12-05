@@ -172,6 +172,182 @@
         </div>
     </div>
 </div>
+<script>
+    const START_HOUR = 8;
+    const END_HOUR = 22;
+    const TOTAL_MINS = (END_HOUR - START_HOUR) * 60;
+
+    let docks = ['Док 1 (Приёмка)', 'Док 2 (Приёмка)', 'Док 3 (Отгрузка)', 'Док 4 (Кросс-докинг)'];
+    let slots = [];
+
+    function timeToMins(tStr) {
+        const [h, m] = String(tStr || '09:00').split(':').map(Number);
+        return (h || 0) * 60 + (m || 0);
+    }
+
+    function minsToTime(mins) {
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function calcNormDuration(pallets, method, customDur) {
+        if (customDur && customDur > 0) return customDur;
+        const rate = method === 'hand' ? 5.5 : 1.8;
+        const raw = 15 + pallets * rate;
+        return Math.max(30, Math.ceil(raw / 15) * 15);
+    }
+
+    function renderDockSelect() {
+        const sel = document.getElementById('inDock');
+        const prev = sel.value;
+        sel.innerHTML = docks.map(d => `<option value="${d}">${d}</option>`).join('');
+        if (docks.includes(prev)) sel.value = prev;
+    }
+
+    function addDock() {
+        const name = document.getElementById('newDockName').value.trim();
+        if (!name) return;
+        if (!docks.includes(name)) docks.push(name);
+        document.getElementById('newDockName').value = '';
+        renderDockSelect();
+        renderAllYms();
+    }
+
+    function addSlot() {
+        const carrier = document.getElementById('inCarrier').value.trim() || `Рейс №${slots.length + 1}`;
+        const dock = document.getElementById('inDock').value || docks[0];
+        const op = document.getElementById('inOp').value;
+        const method = document.getElementById('inMethod').value;
+        const pallets = Math.max(1, parseInt(document.getElementById('inPals').value) || 20);
+        const startStr = document.getElementById('inStart').value || '09:00';
+        const customDur = parseInt(document.getElementById('inDur').value) || 0;
+        const duration = calcNormDuration(pallets, method, customDur);
+
+        slots.push({ id: Date.now() + Math.random(), carrier, dock, op, method, pallets, startMins: timeToMins(startStr), duration });
+        document.getElementById('inCarrier').value = '';
+        renderAllYms();
+    }
+
+    function deleteSlot(id) {
+        slots = slots.filter(s => s.id !== id);
+        renderAllYms();
+    }
+
+    function clearYms() {
+        slots = [];
+        renderAllYms();
+    }
+
+    function loadDemoYms() {
+        docks = ['Док 1 (Приёмка)', 'Док 2 (Приёмка)', 'Док 3 (Отгрузка)', 'Док 4 (Кросс-докинг)'];
+        slots = [
+            { id: 1, carrier: 'Поставщик PHILIPS (Фура 20т)', dock: 'Док 1 (Приёмка)', op: 'IN', method: 'mech', pallets: 33, startMins: 540, duration: 75 },
+            { id: 2, carrier: 'ROYAL Clima (Сборный навал)', dock: 'Док 2 (Приёмка)', op: 'IN', method: 'hand', pallets: 18, startMins: 570, duration: 120 },
+            { id: 3, carrier: 'РРЦ Екатеринбург (Магистраль)', dock: 'Док 3 (Отгрузка)', op: 'OUT', method: 'mech', pallets: 33, startMins: 600, duration: 75 },
+            { id: 4, carrier: 'Филиал Краснодар (Срочный)', dock: 'Док 1 (Приёмка)', op: 'IN', method: 'mech', pallets: 26, startMins: 600, duration: 60 },
+            { id: 5, carrier: 'Сеть М.Видео (Кросс-докинг)', dock: 'Док 4 (Кросс-докинг)', op: 'OUT', method: 'mech', pallets: 24, startMins: 720, duration: 60 },
+            { id: 6, carrier: 'Филиал Казань (Дозагрузка)', dock: 'Док 3 (Отгрузка)', op: 'OUT', method: 'mech', pallets: 20, startMins: 840, duration: 60 }
+        ];
+        renderDockSelect();
+        renderAllYms();
+    }
+
+    function detectConflicts() {
+        slots.forEach(s => { s.hasConflict = false; });
+        for (let i = 0; i < slots.length; i++) {
+            for (let j = i + 1; j < slots.length; j++) {
+                if (slots[i].dock !== slots[j].dock) continue;
+                const a0 = slots[i].startMins, a1 = a0 + slots[i].duration;
+                const b0 = slots[j].startMins, b1 = b0 + slots[j].duration;
+                if (a0 < b1 && b0 < a1) {
+                    slots[i].hasConflict = true;
+                    slots[j].hasConflict = true;
+                }
+            }
+        }
+    }
+    function renderAllYms() {
+        renderDockSelect();
+        detectConflicts();
+        slots.sort((a, b) => a.startMins - b.startMins);
+
+        const inCnt = slots.filter(s => s.op === 'IN').length;
+        const outCnt = slots.filter(s => s.op === 'OUT').length;
+        const totalPals = slots.reduce((sum, s) => sum + s.pallets, 0);
+        const totalSlotMins = slots.reduce((sum, s) => sum + s.duration, 0);
+        const maxCapMins = Math.max(1, docks.length * TOTAL_MINS);
+        const utilPct = Math.min(100, (totalSlotMins / maxCapMins) * 100);
+        const confCnt = slots.filter(s => s.hasConflict).length;
+
+        document.getElementById('kpiCars').textContent = slots.length;
+        document.getElementById('kpiCarsSub').textContent = `Приёмка: ${inCnt} • Отгрузка: ${outCnt}`;
+        document.getElementById('kpiPallets').textContent = `${totalPals} пал.`;
+        document.getElementById('kpiUtil').textContent = `${utilPct.toFixed(1)}%`;
+        document.getElementById('kpiUtilSub').textContent = `Активных доков: ${docks.length}`;
+        const confEl = document.getElementById('kpiConflicts');
+        confEl.textContent = confCnt;
+        confEl.style.color = confCnt > 0 ? '#dc2626' : '#16a34a';
+        document.getElementById('kpiConfSub').textContent = confCnt > 0 ? 'Обнаружено наложение машин!' : 'Очередей на воротах нет';
+
+        const hours = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => `${String(START_HOUR + i).padStart(2, '0')}:00`);
+        let tlHtml = `<div class="tl-head"><div class="tl-dock-col">Док / Ворота</div><div class="tl-hours">${hours.map(h => `<div class="tl-h-cell">${h}</div>`).join('')}</div></div>`;
+
+        docks.forEach(dockName => {
+            const dockSlots = slots.filter(s => s.dock === dockName);
+            const barsHtml = dockSlots.map(s => {
+                const leftPct = Math.max(0, ((s.startMins - START_HOUR * 60) / TOTAL_MINS) * 100);
+                const widthPct = Math.min(100 - leftPct, (s.duration / TOTAL_MINS) * 100);
+                const cls = s.hasConflict ? 'slot-conflict' : (s.op === 'IN' ? 'slot-in' : 'slot-out');
+                const timeLbl = `${minsToTime(s.startMins)}–${minsToTime(s.startMins + s.duration)}`;
+                return `<div class="slot-bar ${cls}" style="left:${leftPct}%; width:${widthPct}%;" title="${s.carrier} (${timeLbl}, ${s.pallets} пал.)" onclick="deleteSlot(${s.id})">
+                    <span>${s.carrier}</span>
+                    <span style="font-size:9px; opacity:0.9;">${timeLbl} • ${s.pallets} пал.</span>
+                </div>`;
+            }).join('');
+
+            tlHtml += `<div class="tl-row"><div class="tl-dock-col"><b>${dockName}</b><div style="font-size:10px; color:#64748b;">Машин: ${dockSlots.length}</div></div><div class="tl-track">${barsHtml}</div></div>`;
+        });
+        document.getElementById('timelineGrid').innerHTML = tlHtml;
+
+        document.getElementById('tblCnt').textContent = `Записей: ${slots.length}`;
+        const tbody = document.getElementById('ymsTbody');
+        if (slots.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:24px; color:#64748b;">График пуст. Добавьте машину выше или загрузите файл Excel.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = slots.map(s => {
+            const stBadge = s.hasConflict
+                ? `<span class="badge" style="background:#fee2e2; color:#dc2626;">🔴 Конфликт слота</span>`
+                : `<span class="badge" style="background:#dcfce7; color:#15803d;">🟢 По графику</span>`;
+            return `<tr>
+                <td><b>${minsToTime(s.startMins)} – ${minsToTime(s.startMins + s.duration)}</b></td>
+                <td>${s.dock}</td>
+                <td>${s.op === 'IN' ? '📥 Приёмка' : '📤 Отгрузка'}</td>
+                <td><b>${s.carrier}</b></td>
+                <td>${s.pallets} пал.</td>
+                <td>${s.method === 'hand' ? 'Навал / Ручная' : 'Механизированная'}</td>
+                <td>${s.duration} мин</td>
+                <td>${stBadge}</td>
+                <td><button onclick="deleteSlot(${s.id})" style="background:#fee2e2; color:#dc2626; border:none; border-radius:4px; padding:2px 7px; cursor:pointer; font-weight:800;">✕</button></td>
+            </tr>`;
+        }).join('');
+    }
+
+    function downloadYmsTemplate() {
+        const rows = [
+            ['Начало (чч:мм)', 'Док', 'Операция (Приёмка/Отгрузка)', 'Перевозчик', 'Паллет (шт)', 'Способ (Мех/Навал)', 'Длительность (мин, 0=авто)'],
+            ['09:00', 'Док 1 (Приёмка)', 'Приёмка', 'Поставщик PHILIPS', 33, 'Мех', 0],
+            ['10:30', 'Док 3 (Отгрузка)', 'Отгрузка', 'РРЦ Екатеринбург', 33, 'Мех', 0],
+            ['11:00', 'Док 2 (Приёмка)', 'Приёмка', 'ROYAL Clima', 18, 'Навал', 0]
+        ];
+        const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+        a.download = 'Shablon_Grafik_Vorot_YMS.csv';
+        a.click();
+    }
+
     function handleYmsUpload(e) {
         const file = e.target.files[0];
         if (!file) return;
