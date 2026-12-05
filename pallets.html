@@ -13,12 +13,12 @@
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
         body { display: flex; height: 100vh; background: var(--bg); color: var(--text); overflow: hidden; }
         .sidebar {
-            width: 405px; height: 100vh; background: var(--sidebar); border-right: 1px solid var(--border);
+            width: 410px; height: 100vh; background: var(--sidebar); border-right: 1px solid var(--border);
             display: flex; flex-direction: column; z-index: 10; box-shadow: 2px 0 12px rgba(15,23,42,0.06);
         }
         .sb-head {
             background: var(--panel); padding: 12px 14px; border-bottom: 1px solid #e2e8f0;
-            display: flex; align-items: center; gap: 8px;
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
         }
         .back-btn {
             background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 9px;
@@ -37,22 +37,22 @@
             width: 100%; padding: 5px 7px; border: 1px solid #e2e8f0; border-radius: 5px; font-size: 12px; color: var(--text); background: #fff;
         }
         input:focus, select:focus { outline: none; border-color: var(--primary); }
-        .mode-switch {
+        .seg-switch {
             display: grid; grid-template-columns: 1fr 1fr; background: #e2e8f0; padding: 3px; border-radius: 7px; gap: 3px;
         }
-        .mode-btn {
+        .seg-btn {
             border: none; background: transparent; padding: 6px 8px; border-radius: 5px;
             font-size: 11px; font-weight: 800; color: var(--muted); cursor: pointer; transition: 0.15s;
         }
-        .mode-btn.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+        .seg-btn.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
         .sb-foot { background: var(--panel); border-top: 1px solid var(--border); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
         .stats { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 7px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
         .s-row { display: flex; justify-content: space-between; font-size: 11px; color: #334155; }
         .s-row.main { font-weight: 800; font-size: 13px; color: var(--primary); border-top: 1px solid #bfdbfe; padding-top: 4px; margin-top: 2px; }
         .btn { background: var(--primary); color: #fff; border: none; padding: 7px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; text-align: center; }
-        .btn:hover { opacity: 0.92; }
         .btn-green { background: var(--success); }
         .btn-outline { background: #fff; color: var(--text); border: 1px solid #cbd5e1; }
+        .btn-red { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
         .pal-list { max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
         .pal-item {
             display: flex; justify-content: space-between; align-items: center; padding: 5px 8px;
@@ -62,6 +62,10 @@
         .workspace { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; }
         #view3d { width: calc(100% - 32px); height: calc(100% - 32px); border-radius: 10px; overflow: hidden; background: #dbeafe; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
         .hint { position: absolute; top: 14px; right: 14px; background: rgba(15,23,42,0.85); color: #fff; padding: 6px 11px; border-radius: 6px; font-size: 11px; pointer-events: none; }
+        .empty-banner {
+            position: absolute; background: rgba(255,255,255,0.92); border: 1px dashed #94a3b8;
+            border-radius: 12px; padding: 20px 26px; text-align: center; color: #475569; font-size: 13px; pointer-events: none;
+        }
         .pal-details-box {
             position: absolute; bottom: 24px; left: 24px; width: 350px; max-height: 240px; overflow-y: auto;
             background: rgba(255,255,255,0.96); border: 1px solid #cbd5e1; border-radius: 10px;
@@ -73,23 +77,59 @@
 
 <aside class="sidebar">
     <div class="sb-head">
-        <a href="index.html" class="back-btn">← Портал</a>
-        <h1>📦 Калькулятор паллет 3D PRO</h1>
+        <div style="display:flex; align-items:center; gap:8px;">
+            <a href="index.html" class="back-btn">← Портал</a>
+            <h1>📦 Калькулятор паллет 3D</h1>
+        </div>
+        <button class="btn btn-red" style="padding:4px 8px; font-size:10px;" onclick="clearAllSheet()">🗑️ Очистить</button>
     </div>
 
     <div class="sb-scroll">
         <div class="card" style="border-color:#93c5fd; background:#f8faff;">
-            <div class="card-title" style="color:#1d4ed8;">1. Загрузка спецификации и режим укладки</div>
-            <div class="mode-switch">
-                <button class="mode-btn active" id="btnModeMix" onclick="setPackMode('mix')">🔀 МИКС (Сборные)</button>
-                <button class="mode-btn" id="btnModeMono" onclick="setPackMode('mono')">📦 МОНО (По артикулам)</button>
+            <div class="card-title" style="color:#1d4ed8;">1. Источник данных и режим укладки</div>
+            <div class="seg-switch">
+                <button class="seg-btn active" id="srcTabFile" onclick="setSourceTab('file')">📂 Загрузка Excel</button>
+                <button class="seg-btn" id="srcTabSingle" onclick="setSourceTab('single')">✏️ По 1 артикулу</button>
             </div>
-            <div class="g2">
-                <button class="btn btn-outline" onclick="downloadSpecTemplate()">📥 Шаблон бланка</button>
-                <button class="btn" onclick="document.getElementById('specFileInput').click()">📂 Загрузить Excel (.xlsx)</button>
-                <input type="file" id="specFileInput" accept=".xlsx,.xls,.csv,.txt" style="display:none;" onchange="handleSpecUpload(event)">
+
+            <!-- Блок А: Загрузка Excel -->
+            <div id="paneSourceFile" style="display:flex; flex-direction:column; gap:6px; margin-top:2px;">
+                <div class="g2">
+                    <button class="btn btn-outline" onclick="downloadSpecTemplate()">📥 Шаблон бланка</button>
+                    <button class="btn" onclick="document.getElementById('specFileInput').click()">📂 Выбрать Excel (.xlsx)</button>
+                    <input type="file" id="specFileInput" accept=".xlsx,.xls,.csv,.txt" style="display:none;" onchange="handleSpecUpload(event)">
+                </div>
+                <div id="specStatus" style="font-size:11px; color:#64748b; font-weight:600;">Лист пуст. Загрузите спецификацию или перейдите на ввод по 1 артикулу.</div>
             </div>
-            <div id="specStatus" style="font-size:11px; color:#1e40af; font-weight:600;">Загружена демо-спецификация (или выберите свой файл Excel)</div>
+
+            <!-- Блок Б: По одному артикулу -->
+            <div id="paneSourceSingle" style="display:none; flex-direction:column; gap:6px; margin-top:2px;">
+                <div class="g2">
+                    <div class="inp"><label>Артикул</label><input type="text" id="sSku" placeholder="Напр. AWH-50"></div>
+                    <div class="inp"><label>Наименование</label><input type="text" id="sName" placeholder="Водонагреватель"></div>
+                </div>
+                <div class="g3">
+                    <div class="inp"><label>Высота (мм)</label><input type="number" id="sH" value="490" min="10"></div>
+                    <div class="inp"><label>Ширина (мм)</label><input type="number" id="sW" value="300" min="10"></div>
+                    <div class="inp"><label>Глубина (мм)</label><input type="number" id="sD" value="930" min="10"></div>
+                </div>
+                <div class="g2">
+                    <div class="inp"><label>Вес 1 шт (кг)</label><input type="number" id="sWt" value="16.0" step="0.1"></div>
+                    <div class="inp"><label>Кол-во (шт)</label><input type="number" id="sQty" value="4" min="1"></div>
+                </div>
+                <div class="g2">
+                    <button class="btn btn-outline" onclick="addSingleItem(true)">Заменить и посчитать</button>
+                    <button class="btn" onclick="addSingleItem(false)">+ Добавить в расчёт</button>
+                </div>
+            </div>
+
+            <div style="border-top:1px dashed #bfdbfe; padding-top:6px;">
+                <label style="display:block; margin-bottom:4px;">Способ укладки на паллету:</label>
+                <div class="seg-switch">
+                    <button class="seg-btn active" id="btnModeMix" onclick="setPackMode('mix')">🔀 МИКС (Сборные)</button>
+                    <button class="seg-btn" id="btnModeMono" onclick="setPackMode('mono')">📦 МОНО (По артикулам)</button>
+                </div>
+            </div>
         </div>
 
         <div class="card">
@@ -111,7 +151,7 @@
                 <div class="inp"><label>Вес подд. (кг)</label><input type="number" id="palWeight" value="22" min="0" max="100" oninput="recalcAll()"></div>
             </div>
             <div class="g2">
-                <div class="inp"><label>Допуск свеса (мм)</label><input type="number" id="overhang" value="40" min="0" max="150" step="10" oninput="recalcAll()"></div>
+                <div class="inp"><label>Допуск свеса (мм)</label><input type="number" id="overhang" value="0" min="0" max="150" step="10" oninput="recalcAll()"></div>
                 <div class="inp">
                     <label>Транспорт</label>
                     <select id="truckType" onchange="recalcAll()">
@@ -127,23 +167,9 @@
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <div class="card-title">3. Рассчитанные паллеты (<span id="palCountTitle">0</span>)</div>
-                <button class="btn btn-outline" style="padding:2px 7px; font-size:10px;" onclick="selectPallet(-1)">Показать все в 3D</button>
+                <button class="btn btn-outline" style="padding:2px 7px; font-size:10px;" onclick="selectPallet(-1)">Все в 3D</button>
             </div>
             <div class="pal-list" id="palletsList"></div>
-        </div>
-
-        <div class="card">
-            <div class="card-title">4. Ручной расчёт 1 короба (если без файла)</div>
-            <div class="g3">
-                <div class="inp"><label>Длина (мм)</label><input type="number" id="mBoxL" value="400" min="10"></div>
-                <div class="inp"><label>Ширина (мм)</label><input type="number" id="mBoxW" value="300" min="10"></div>
-                <div class="inp"><label>Высота (мм)</label><input type="number" id="mBoxH" value="250" min="10"></div>
-            </div>
-            <div class="g2">
-                <div class="inp"><label>Вес (кг)</label><input type="number" id="mBoxWt" value="12.5" step="0.5"></div>
-                <div class="inp"><label>Кол-во (шт)</label><input type="number" id="mBoxQty" value="60" min="1"></div>
-            </div>
-            <button class="btn btn-outline" onclick="applyManualBox()">Рассчитать ручной ввод</button>
         </div>
     </div>
 
@@ -152,7 +178,7 @@
             <div class="s-row"><span>Позиций / Единиц товара:</span><strong id="stItems">0 SKU / 0 шт</strong></div>
             <div class="s-row"><span>Общий вес груза с поддонами:</span><strong id="stTotalWeight">0 кг</strong></div>
             <div class="s-row"><span>Ср. заполнение объёма паллет:</span><strong id="stAvgUtil">0%</strong></div>
-            <div class="s-row"><span>Потребуется транспорта:</span><strong id="stTrucks">0 фур</strong></div>
+            <div class="s-row"><span>Потребуется транспорта:</span><strong id="stTrucks">0 рейс.</strong></div>
             <div class="s-row main"><span>Итого паллет:</span><span id="stTotalPallets">0 паллет</span></div>
         </div>
         <button class="btn btn-green" onclick="exportTwoSheetExcel()">⬇ Выгрузить Excel (Кратко + Развёрнуто)</button>
@@ -161,6 +187,10 @@
 
 <div class="workspace">
     <div id="view3d"></div>
+    <div class="empty-banner" id="emptyBanner">
+        <b>Лист расчёта пуст</b><br>
+        Загрузите спецификацию Excel или добавьте товар по одному артикулу в панели слева
+    </div>
     <div class="hint">3D Сцена: ЛКМ — вращать | ПКМ — сдвиг | Колесо — зум | Клик по паллете слева — состав</div>
     <div class="pal-details-box" id="palDetailsBox"></div>
 </div>
@@ -223,16 +253,41 @@
         animate();
     }
 
-    function loadDefaultDemoSpec() {
-        specItems = [
-            { sku: 'AWH1616/10(50YB)', name: 'Водонагреватель PHILIPS 50л', qty: 2, h: 490, w: 300, d: 930, weight: 16.0, colorIdx: 0 },
-            { sku: 'RWH-TR50-SS', name: 'Водонагреватель ROYAL Clima 50л', qty: 3, h: 340, w: 350, d: 1140, weight: 14.1, colorIdx: 1 },
-            { sku: 'AWH1617/10(80YB)', name: 'Водонагреватель PHILIPS 80л', qty: 3, h: 555, w: 340, d: 1090, weight: 22.5, colorIdx: 2 },
-            { sku: 'RIH-R2000EA', name: 'Инфракрасный обогреватель ROYAL CLIMA', qty: 5, h: 55, w: 275, d: 1260, weight: 5.7, colorIdx: 3 },
-            { sku: 'REC-RE1500M', name: 'Конвектор электрический ROYAL Clima', qty: 10, h: 450, w: 130, d: 620, weight: 4.5, colorIdx: 4 },
-            { sku: 'ROR-S11-2500M', name: 'Масляный радиатор ROYAL Clima', qty: 8, h: 580, w: 130, d: 540, weight: 9.7, colorIdx: 5 },
-            { sku: 'RUH-LT300/3.5M-BU', name: 'Увлажнитель воздуха LORETO', qty: 12, h: 310, w: 190, d: 190, weight: 0.8, colorIdx: 6 }
-        ];
+    function setSourceTab(tab) {
+        document.getElementById('srcTabFile').classList.toggle('active', tab === 'file');
+        document.getElementById('srcTabSingle').classList.toggle('active', tab === 'single');
+        document.getElementById('paneSourceFile').style.display = tab === 'file' ? 'flex' : 'none';
+        document.getElementById('paneSourceSingle').style.display = tab === 'single' ? 'flex' : 'none';
+    }
+
+    function clearAllSheet() {
+        specItems = [];
+        packedPallets = [];
+        selectedPalIdx = -1;
+        document.getElementById('palDetailsBox').style.display = 'none';
+        document.getElementById('specStatus').textContent = 'Лист очищен. Загрузите Excel или добавьте товар по 1 артикулу.';
+        recalcAll();
+    }
+
+    function addSingleItem(replaceMode) {
+        const sku = document.getElementById('sSku').value.trim() || `ART-${specItems.length + 1}`;
+        const name = document.getElementById('sName').value.trim() || sku;
+        const h = Math.max(10, parseFloat(document.getElementById('sH').value) || 400);
+        const w = Math.max(10, parseFloat(document.getElementById('sW').value) || 300);
+        const d = Math.max(10, parseFloat(document.getElementById('sD').value) || 600);
+        const wt = Math.max(0.01, parseFloat(document.getElementById('sWt').value) || 10);
+        const qty = Math.max(1, parseInt(document.getElementById('sQty').value) || 1);
+
+        if (replaceMode) {
+            specItems = [{ sku, name, qty, h, w, d, weight: wt, colorIdx: 0 }];
+        } else {
+            const existing = specItems.find(it => it.sku === sku && it.h === h && it.w === w && it.d === d);
+            if (existing) existing.qty += qty;
+            else specItems.push({ sku, name, qty, h, w, d, weight: wt, colorIdx: specItems.length });
+        }
+        selectedPalIdx = -1;
+        document.getElementById('palDetailsBox').style.display = 'none';
+        document.getElementById('specStatus').textContent = `В расчёте: ${specItems.length} SKU (${specItems.reduce((s, x) => s + x.qty, 0)} шт)`;
         recalcAll();
     }
 
@@ -240,6 +295,8 @@
         packMode = m;
         document.getElementById('btnModeMix').classList.toggle('active', m === 'mix');
         document.getElementById('btnModeMono').classList.toggle('active', m === 'mono');
+        selectedPalIdx = -1;
+        document.getElementById('palDetailsBox').style.display = 'none';
         recalcAll();
     }
 
@@ -247,17 +304,6 @@
         const t = document.getElementById('palType').value;
         if (t === 'EUR') { document.getElementById('palL').value = 1200; document.getElementById('palW').value = 800; }
         else if (t === 'FIN') { document.getElementById('palL').value = 1200; document.getElementById('palW').value = 1000; }
-        recalcAll();
-    }
-
-    function applyManualBox() {
-        const L = Math.max(10, parseFloat(document.getElementById('mBoxL').value) || 400);
-        const W = Math.max(10, parseFloat(document.getElementById('mBoxW').value) || 300);
-        const H = Math.max(10, parseFloat(document.getElementById('mBoxH').value) || 250);
-        const wt = Math.max(0.1, parseFloat(document.getElementById('mBoxWt').value) || 10);
-        const qty = Math.max(1, parseInt(document.getElementById('mBoxQty').value) || 1);
-        specItems = [{ sku: 'MANUAL-01', name: 'Короб (ручной ввод)', qty, h: H, w: W, d: L, weight: wt, colorIdx: 0 }];
-        document.getElementById('specStatus').textContent = `Ручной расчёт: ${qty} коробов (${L}×${W}×${H} мм)`;
         recalcAll();
     }
 
@@ -375,23 +421,30 @@
     }
 
     function recalcAll() {
+        const banner = document.getElementById('emptyBanner');
+        if (banner) banner.style.display = specItems.length === 0 ? 'block' : 'none';
+
         const palL = Math.max(300, parseFloat(document.getElementById('palL').value) || 1200);
         const palW = Math.max(300, parseFloat(document.getElementById('palW').value) || 800);
         const palH = 144;
         const maxH = Math.max(300, parseFloat(document.getElementById('maxH').value) || 1800);
         const palWeight = parseFloat(document.getElementById('palWeight').value) || 22;
-        const overhang = parseFloat(document.getElementById('overhang').value) || 0;
+        const ovRaw = parseFloat(document.getElementById('overhang').value);
+        const overhang = isNaN(ovRaw) ? 0 : Math.max(0, ovRaw);
         const truckCap = Math.max(1, parseInt(document.getElementById('truckType').value) || 33);
 
-        if (packMode === 'mix') {
+        if (specItems.length === 0) {
+            packedPallets = [];
+        } else if (packMode === 'mix') {
             packedPallets = packBoxesIntoPallets(specItems, palL, palW, palH, maxH, palWeight, overhang);
         } else {
             packedPallets = [];
             specItems.forEach(it => {
                 const sub = packBoxesIntoPallets([it], palL, palW, palH, maxH, palWeight, overhang);
-                sub.forEach(p => { p.num = packedPallets.length + 1; packedPallets.push(p); });
+                sub.forEach(p => packedPallets.push(p));
             });
         }
+        packedPallets.forEach((p, idx) => { p.num = idx + 1; });
 
         let totalUnits = 0, totalGrossWt = 0, sumUtil = 0;
         const maxVol = (palL * palW * Math.max(100, maxH - palH));
@@ -408,7 +461,7 @@
 
             const grouped = {};
             p.boxes.forEach(b => {
-                if (!grouped[b.sku]) grouped[b.sku] = { sku: b.sku, name: b.name, qty: 0, weight: 0, dims: `${b.h}×${b.w}×${b.d}` };
+                if (!grouped[b.sku]) grouped[b.sku] = { sku: b.sku, name: b.name, qty: 0, weight: 0 };
                 grouped[b.sku].qty++;
                 grouped[b.sku].weight += b.weight;
             });
@@ -428,9 +481,12 @@
         renderPalletsSidebar();
         drawAllPallets3D();
     }
-
     function renderPalletsSidebar() {
         const listEl = document.getElementById('palletsList');
+        if (packedPallets.length === 0) {
+            listEl.innerHTML = `<div style="font-size:11px; color:#94a3b8; text-align:center; padding:8px;">Нет рассчитанных паллет</div>`;
+            return;
+        }
         listEl.innerHTML = packedPallets.map((p, idx) => {
             const isAct = selectedPalIdx === idx ? 'active' : '';
             const tag = p.summaryItems.length > 1 ? `МИКС (${p.summaryItems.length} SKU)` : p.summaryItems[0].sku;
@@ -604,7 +660,8 @@
             if (parsed.length === 0) return alert('Не удалось распознать строки спецификации. Проверьте колонки Артикул, Кол-во, Высота, Ширина, Глубина, Вес.');
             specItems = parsed;
             selectedPalIdx = -1;
-            document.getElementById('specStatus').textContent = `Загружено из файла: ${specItems.length} позиций (${specItems.reduce((s, x) => s + x.qty, 0)} шт)`;
+            document.getElementById('palDetailsBox').style.display = 'none';
+            document.getElementById('specStatus').textContent = `Загружено: ${specItems.length} SKU (${specItems.reduce((s, x) => s + x.qty, 0)} шт)`;
             recalcAll();
             e.target.value = '';
         };
@@ -612,7 +669,7 @@
     }
 
     function exportTwoSheetExcel() {
-        if (packedPallets.length === 0) return;
+        if (packedPallets.length === 0) return alert('Сначала загрузите или добавьте товар для расчёта.');
         const shortRows = [
             ['Сводная спецификация укладки (Кратко)'],
             ['Режим укладки', packMode === 'mix' ? 'МИКС (сборные паллеты)' : 'МОНО (по артикулам)'],
@@ -664,7 +721,8 @@
         renderer.setSize(viewEl.clientWidth, viewEl.clientHeight);
     });
 
-    loadDefaultDemoSpec();
+    init3D();
+    recalcAll();
 </script>
 </body>
 </html>
