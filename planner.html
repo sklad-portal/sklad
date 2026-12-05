@@ -2811,6 +2811,8 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
                 if (!groups[r.rowKey]) groups[r.rowKey] = { rotated: r.rotated, isFloor: Boolean(r.isFloor), minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h };
                 else { const g = groups[r.rowKey]; g.minX = Math.min(g.minX, r.x); g.maxX = Math.max(g.maxX, r.x + r.w); g.minY = Math.min(g.minY, r.y); g.maxY = Math.max(g.maxY, r.y + r.h); }
             });
+            const isPointInCut = (px, py) => cutRects3d.some(c => px >= c.x - 0.1 && px <= c.x + c.w + 0.1 && py >= c.y - 0.1 && py <= c.y + c.h + 0.1);
+
             [false, true].forEach(floorFlag => {
                 const list = Object.values(groups).filter(g => g.isFloor === floorFlag);
                 if (list.length < 2) return;
@@ -2821,15 +2823,32 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
                     if (gap <= 0.01) continue;
                     if (!isVert) {
                         const oMin = Math.max(cur.minX, nxt.minX), oMax = Math.min(cur.maxX, nxt.maxX);
-                        const midX = (oMin <= oMax ? (oMin + oMax) / 2 : (cur.minX + cur.maxX) / 2) - cx;
-                        addDimLine3D(tWorldGroup, midX, cur.maxY - cz, midX, nxt.minY - cz, gap, 0xe11d48, '#ffffff', '#fda4af', '#be123c');
+                        let testX = oMin <= oMax ? (oMin + (oMax - oMin) * 0.25) : (cur.minX + cur.maxX) / 2;
+                        const midY = (cur.maxY + nxt.minY) / 2;
+                        if (isPointInCut(testX, midY) && oMin <= oMax) {
+                            for (let tx = oMin + 0.5; tx <= oMax - 0.5; tx += 1.0) {
+                                if (!isPointInCut(tx, midY)) { testX = tx; break; }
+                            }
+                        }
+                        if (!isPointInCut(testX, midY)) {
+                            addDimLine3D(tWorldGroup, testX - cx, cur.maxY - cz, testX - cx, nxt.minY - cz, gap, 0xe11d48, '#ffffff', '#fda4af', '#be123c');
+                        }
                     } else {
                         const oMin = Math.max(cur.minY, nxt.minY), oMax = Math.min(cur.maxY, nxt.maxY);
-                        const midZ = (oMin <= oMax ? (oMin + oMax) / 2 : (cur.minY + cur.maxY) / 2) - cz;
-                        addDimLine3D(tWorldGroup, cur.maxX - cx, midZ, nxt.minX - cx, midZ, gap, 0xe11d48, '#ffffff', '#fda4af', '#be123c');
+                        let testY = oMin <= oMax ? (oMin + (oMax - oMin) * 0.25) : (cur.minY + cur.maxY) / 2;
+                        const midX = (cur.maxX + nxt.minX) / 2;
+                        if (isPointInCut(midX, testY) && oMin <= oMax) {
+                            for (let ty = oMin + 0.5; ty <= oMax - 0.5; ty += 1.0) {
+                                if (!isPointInCut(midX, ty)) { testY = ty; break; }
+                            }
+                        }
+                        if (!isPointInCut(midX, testY)) {
+                            addDimLine3D(tWorldGroup, cur.maxX - cx, testY - cz, nxt.minX - cx, testY - cz, gap, 0xe11d48, '#ffffff', '#fda4af', '#be123c');
+                        }
                     }
                 }
             });
+
                 }
             rulers.forEach(rl => { addDimLine3D(tWorldGroup, rl.x1 - cx, rl.y1 - cz, rl.x2 - cx, rl.y2 - cz, Math.hypot(rl.x2 - rl.x1, rl.y2 - rl.y1), 0x7c3aed, '#f5f3ff', '#c4b5fd', '#5b21b6'); });
         tRenderer.render(tScene, tCamera);
