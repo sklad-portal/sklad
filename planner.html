@@ -2324,11 +2324,71 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             ctx.stroke();
         });
 
-        ctx.fillStyle = '#334155'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-        ctx.fillText(`${whLength} м`, ox + (whLength * scale) / 2, oy - 12);
-        ctx.save(); ctx.translate(ox - 16, oy + (whWidth * scale) / 2); ctx.rotate(-Math.PI / 2);
-        ctx.fillText(`${whWidth} м`, 0, 0); ctx.restore();
+        /* 10. Подписи длин всех реальных сторон периметра и вырезов (Г / П / Т) */
+        ctx.save();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const drawWallLen = (x1, y1, x2, y2, lenM, offsetPx, isVert) => {
+            if (lenM <= 0.1) return;
+            const mx = (x1 + x2) / 2 + (isVert ? offsetPx : 0);
+            const my = (y1 + y2) / 2 + (isVert ? 0 : offsetPx);
+            ctx.save();
+            ctx.translate(mx, my);
+            if (isVert) ctx.rotate(-Math.PI / 2);
+            ctx.fillText(`${Number(lenM.toFixed(1))} м`, 0, 0);
+            ctx.restore();
+        };
+
+        if (cutRects2d.length === 0) {
+            drawWallLen(ox, oy, ox + whLength * scale, oy, whLength, -15, false);
+            drawWallLen(ox, oy + whWidth * scale, ox + whLength * scale, oy + whWidth * scale, whLength, 16, false);
+            drawWallLen(ox, oy, ox, oy + whWidth * scale, whWidth, -18, true);
+            drawWallLen(ox + whLength * scale, oy, ox + whLength * scale, oy + whWidth * scale, whWidth, 18, true);
+        } else {
+            // Собираем отрезки по 4 сторонам внешнего прямоугольника за вычетом вырезов
+            const subSegments = (total, cuts) => {
+                let segs = [[0, total]];
+                cuts.forEach(([c0, c1]) => {
+                    const next = [];
+                    segs.forEach(([s0, s1]) => {
+                        if (c1 <= s0 || c0 >= s1) next.push([s0, s1]);
+                        else {
+                            if (c0 > s0) next.push([s0, c0]);
+                            if (c1 < s1) next.push([c1, s1]);
+                        }
+                    });
+                    segs = next;
+                });
+                return segs;
+            };
+
+            const topCuts = cutRects2d.filter(c => c.y <= 0.01).map(c => [c.x, c.x + c.w]);
+            const botCuts = cutRects2d.filter(c => c.y + c.h >= whWidth - 0.01).map(c => [c.x, c.x + c.w]);
+            const leftCuts = cutRects2d.filter(c => c.x <= 0.01).map(c => [c.y, c.y + c.h]);
+            const rightCuts = cutRects2d.filter(c => c.x + c.w >= whLength - 0.01).map(c => [c.y, c.y + c.h]);
+
+            subSegments(whLength, topCuts).forEach(([a, b]) => drawWallLen(ox + a * scale, oy, ox + b * scale, oy, b - a, -15, false));
+            subSegments(whLength, botCuts).forEach(([a, b]) => drawWallLen(ox + a * scale, oy + whWidth * scale, ox + b * scale, oy + whWidth * scale, b - a, 16, false));
+            subSegments(whWidth, leftCuts).forEach(([a, b]) => drawWallLen(ox, oy + a * scale, ox, oy + b * scale, b - a, -18, true));
+            subSegments(whWidth, rightCuts).forEach(([a, b]) => drawWallLen(ox + whLength * scale, oy + a * scale, ox + whLength * scale, oy + b * scale, b - a, 18, true));
+
+            // Подписи внутренних граней каждого выреза
+            ctx.fillStyle = '#0369a1';
+            cutRects2d.forEach(cr => {
+                const cx2 = ox + cr.x * scale, cy2 = oy + cr.y * scale;
+                const cw2 = cr.w * scale, ch2 = cr.h * scale;
+                if (cr.y > 0.01) drawWallLen(cx2, cy2, cx2 + cw2, cy2, cr.w, -12, false);
+                if (cr.y + cr.h < whWidth - 0.01) drawWallLen(cx2, cy2 + ch2, cx2 + cw2, cy2 + ch2, cr.w, 13, false);
+                if (cr.x > 0.01) drawWallLen(cx2, cy2, cx2, cy2 + ch2, cr.h, -14, true);
+                if (cr.x + cr.w < whLength - 0.01) drawWallLen(cx2 + cw2, cy2, cx2 + cw2, cy2 + ch2, cr.h, 14, true);
+            });
+        }
+        ctx.restore();
     }
+
     /* === 3D ДВИЖОК НА THREE.JS === */
     const view3dEl = document.getElementById('view3dContainer');
     let tScene = null, tCamera = null, tRenderer = null, tControls = null, tWorldGroup = null;
