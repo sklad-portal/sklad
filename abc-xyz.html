@@ -91,7 +91,6 @@
                 </select>
             </div>
         </div>
-        </div>
         <div class="thresholds">
             <span>Порог A (%): <input type="number" id="thrA" value="80" min="50" max="95" onchange="recalcCurrent()"></span>
             <span>Порог B (%): <input type="number" id="thrB" value="95" min="70" max="99" onchange="recalcCurrent()"></span>
@@ -345,21 +344,6 @@
                 <td>${it.sumQty}</td>
                 <td>${it.picksCum.toFixed(1)}%</td>
                 <td><span class="badge" style="background:${rules[it.group].color};">${it.group}</span></td>
-                <td>${it.zone}</td>
-            </tr>`).join('');
-    }
-
-    function renderTable() {
-        const list = currentFilter === 'ALL' ? analyzedItems : analyzedItems.filter(i => i.group === currentFilter);
-        document.getElementById('abcTbody').innerHTML = list.map(it => `
-            <tr>
-                <td><b>${it.ns}</b></td>
-                <td>${it.unit}</td>
-                <td>${it.logGroup}</td>
-                <td><b>${it.cntPicks}</b></td>
-                <td>${it.sumQty}</td>
-                <td>${it.picksCum.toFixed(1)}%</td>
-                <td><span class="badge" style="background:${ZONE_RULES[it.group].color};">${it.group}</span></td>
                 <td>${it.zone}</td>
             </tr>`).join('');
     }
