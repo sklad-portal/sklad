@@ -693,13 +693,13 @@
             ['№ Паллеты', 'Тип паллеты', 'Высота паллеты (мм)', 'Вес брутто (кг)', 'Заполнение (%)', 'Артикул', 'Наименование товара', 'Кол-во на паллете (шт)', 'Вес позиции (кг)']
         ];
         packedPallets.forEach(p => {
-            p.summaryItems.forEach((it, idx) => {
+            p.summaryItems.forEach(it => {
                 detailRows.push([
                     `Паллета №${p.num}`,
-                    idx === 0 ? `${p.palL}×${p.palW}` : '',
-                    idx === 0 ? p.totalHeight : '',
-                    idx === 0 ? Number(p.grossWeight.toFixed(1)) : '',
-                    idx === 0 ? Number(p.volUtil.toFixed(1)) : '',
+                    `${p.palL}×${p.palW}`,
+                    p.totalHeight,
+                    Number(p.grossWeight.toFixed(1)),
+                    Number(p.volUtil.toFixed(1)),
                     it.sku,
                     it.name,
                     it.qty,
