@@ -265,9 +265,9 @@
         const effL = Math.round(palL + overhang * 2);
         const effW = Math.round(palW + overhang * 2);
         const maxCargoH = Math.max(100, maxH - palH);
-        const STEP = 10; // шаг сетки 10 мм
-        const gridX = Math.floor(effL / STEP);
-        const gridZ = Math.floor(effW / STEP);
+        const STEP = 25;
+        const gridX = Math.max(1, Math.floor(effL / STEP));
+        const gridZ = Math.max(1, Math.floor(effW / STEP));
 
         const units = [];
         itemsToPack.forEach(it => {
@@ -276,7 +276,6 @@
             }
         });
 
-        // Сначала крупные по площади и тяжёлые, чтобы формировать устойчивое основание
         units.sort((a, b) => ((b.d * b.w) - (a.d * a.w)) || (b.weight - a.weight));
 
         const pallets = [];
@@ -304,32 +303,30 @@
                 const cellsX = Math.max(1, Math.ceil((ori.bL + 4) / STEP));
                 const cellsZ = Math.max(1, Math.ceil((ori.bW + 4) / STEP));
                 if (cellsX > gridX || cellsZ > gridZ) continue;
+                const totalCells = cellsX * cellsZ;
 
                 for (let gz = 0; gz <= gridZ - cellsZ; gz++) {
                     for (let gx = 0; gx <= gridX - cellsX; gx++) {
                         let maxBaseZ = palH;
+                        let countAtMax = 0;
+
                         for (let dz = 0; dz < cellsZ; dz++) {
-                            const rowOff = (gz + dz) * gridX;
+                            const rowOff = (gz + dz) * gridX + gx;
                             for (let dx = 0; dx < cellsX; dx++) {
-                                const hVal = pal.hMap[rowOff + gx + dx];
-                                if (hVal > maxBaseZ) maxBaseZ = hVal;
+                                const hVal = pal.hMap[rowOff + dx];
+                                if (hVal > maxBaseZ + 15) {
+                                    maxBaseZ = hVal;
+                                    countAtMax = 1;
+                                } else if (Math.abs(hVal - maxBaseZ) <= 15) {
+                                    if (hVal > maxBaseZ) maxBaseZ = hVal;
+                                    countAtMax++;
+                                }
                             }
                         }
 
                         if (maxBaseZ + ori.bH > maxH + 1) continue;
+                        if (countAtMax / totalCells < 0.75) continue;
 
-                        // Проверка площади опоры: минимум 80% дна должно опираться на уровень maxBaseZ
-                        let supportedCells = 0;
-                        const totalCells = cellsX * cellsZ;
-                        for (let dz = 0; dz < cellsZ; dz++) {
-                            const rowOff = (gz + dz) * gridX;
-                            for (let dx = 0; dx < cellsX; dx++) {
-                                if (Math.abs(pal.hMap[rowOff + gx + dx] - maxBaseZ) <= 15) supportedCells++;
-                            }
-                        }
-                        if (supportedCells / totalCells < 0.8) continue;
-
-                        // Выбираем самую низкую доступную позицию (ближе к углу и ниже по высоте)
                         const score = maxBaseZ * 10000 + gz * 100 + gx;
                         if (!bestFit || score < bestFit.score) {
                             bestFit = { score, gx, gz, cellsX, cellsZ, maxBaseZ, ori };
@@ -343,19 +340,17 @@
             const { gx, gz, cellsX, cellsZ, maxBaseZ, ori } = bestFit;
             const newTopZ = maxBaseZ + ori.bH;
             for (let dz = 0; dz < cellsZ; dz++) {
-                const rowOff = (gz + dz) * gridX;
+                const rowOff = (gz + dz) * gridX + gx;
                 for (let dx = 0; dx < cellsX; dx++) {
-                    pal.hMap[rowOff + gx + dx] = newTopZ;
+                    pal.hMap[rowOff + dx] = newTopZ;
                 }
             }
 
-            const posX = -effL / 2 + gx * STEP + ori.bL / 2;
-            const posZ = -effW / 2 + gz * STEP + ori.bW / 2;
             pal.boxes.push({
                 ...u,
-                x: posX,
+                x: -effL / 2 + gx * STEP + ori.bL / 2,
                 y: maxBaseZ + ori.bH / 2,
-                z: posZ,
+                z: -effW / 2 + gz * STEP + ori.bW / 2,
                 bL: ori.bL,
                 bW: ori.bW,
                 bH: ori.bH
