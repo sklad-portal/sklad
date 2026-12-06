@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KPI склада — Аналитика сети, тренды и SLA</title>
+    <title>KPI склада — Аналитика сети, План/Факт и YoY</title>
     <script src="https://cloudflare.com"></script>
     <style>
         :root {
@@ -22,12 +22,12 @@
         }
         .back-btn:hover { background: #e2e8f0; }
         .topbar h1 { font-size: 16px; font-weight: 800; }
-        .wrap { max-width: 1320px; margin: 18px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 16px; }
+        .wrap { max-width: 1360px; margin: 18px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 16px; }
         .toolbar {
             background: var(--panel); border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px;
             display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
         }
-        .tabs { display: flex; gap: 6px; background: #e2e8f0; padding: 3px; border-radius: 8px; }
+        .tabs { display: flex; gap: 6px; background: #e2e8f0; padding: 3px; border-radius: 8px; flex-wrap: wrap; }
         .tab-btn {
             border: none; background: transparent; padding: 6px 13px; border-radius: 6px;
             font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer;
@@ -48,16 +48,17 @@
             border-left: 5px solid var(--primary); display: flex; flex-direction: column; gap: 4px;
         }
         .k-title { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted); }
-        .k-val { font-size: 23px; font-weight: 800; color: var(--text); }
+        .k-val { font-size: 22px; font-weight: 800; color: var(--text); }
         .k-sub { font-size: 12px; font-weight: 700; }
-        .grid-2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
+        .grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
         .card { background: var(--panel); border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-        .card-title { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+        .card-title { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
         table { width: 100%; border-collapse: collapse; font-size: 12px; }
         th { text-align: left; padding: 8px 6px; border-bottom: 1.5px solid #cbd5e1; font-size: 11px; color: var(--muted); }
         td { padding: 7px 6px; border-bottom: 1px solid #f1f5f9; }
         .cat-row td { background: #f8fafc; font-weight: 800; font-size: 11px; color: #334155; text-transform: uppercase; padding: 6px; }
-        .fact-inp { background: #eff6ff !important; border-color: #93c5fd !important; color: #1d4ed8 !important; width: 78px; text-align: right; }
+        .fact-inp { background: #eff6ff !important; border-color: #93c5fd !important; color: #1d4ed8 !important; width: 76px; text-align: right; }
+        .plan-inp { background: #f0fdf4 !important; border-color: #86efac !important; color: #15803d !important; width: 76px; text-align: right; }
         .pill { padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 800; display: inline-block; }
         .st-ok { background: #dcfce7; color: #15803d; }
         .st-warn { background: #fef3c7; color: #b45309; }
@@ -67,6 +68,9 @@
         .bar-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; }
         .bar-track { height: 9px; background: #e2e8f0; border-radius: 6px; overflow: hidden; }
         .bar-fill { height: 100%; border-radius: 6px; transition: width 0.25s ease; }
+        .dual-bar { display: flex; gap: 4px; height: 10px; align-items: center; }
+        .dual-in { height: 10px; background: #2563eb; border-radius: 4px; }
+        .dual-out { height: 10px; background: #16a34a; border-radius: 4px; }
         @media (max-width: 960px) { .kpi-cards { grid-template-columns: 1fr 1fr; } .grid-2 { grid-template-columns: 1fr; } }
     </style>
 </head>
@@ -75,36 +79,46 @@
 <div class="topbar">
     <div style="display:flex; align-items:center; gap:12px;">
         <a href="index.html" class="back-btn">← Портал</a>
-        <h1>📊 Аналитика сети складов: Грузопоток (м³), Утилизация и KPI объектов</h1>
+        <h1>📊 Эффективность склада: Сеть РРЦ, План/Факт по месяцам и Прошлый год (YoY)</h1>
     </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <span style="font-size:12px; font-weight:700; color:var(--muted);">Месяц:
+            <select id="globalMonthSelect" onchange="onGlobalMonthChange()">
+                <option value="Январь">Январь</option><option value="Февраль">Февраль</option><option value="Март">Март</option>
+                <option value="Апрель">Апрель</option><option value="Май">Май</option><option value="Июнь">Июнь</option>
+                <option value="Июль">Июль</option><option value="Август">Август</option><option value="Сентябрь">Сентябрь</option>
+                <option value="Октябрь">Октябрь</option><option value="Ноябрь">Ноябрь</option><option value="Декабрь" selected>Декабрь</option>
+            </select>
+        </span>
         <button class="btn" style="background:#7c3aed;" onclick="pullFrom1cReports()">📥 Забрать из 1С</button>
-        <button class="btn btn-outline" onclick="downloadNetworkTemplate()">📥 Шаблон Excel (CSV)</button>
-        <button class="btn" onclick="document.getElementById('excelKpiInput').click()">📂 Загрузить Excel (.xlsx / .csv)</button>
-        <input type="file" id="excelKpiInput" accept=".xlsx,.xls,.csv,.txt" style="display:none;" onchange="handleExcelUpload(event)">
-        <button class="btn btn-green" onclick="exportFullReportCSV()">⬇ Выгрузить отчёт в Excel</button>
+        <button class="btn btn-green" onclick="exportFullReportCSV()">⬇ Выгрузить в Excel</button>
     </div>
 </div>
-
 <div class="wrap">
     <div class="toolbar">
         <div class="tabs">
             <button class="tab-btn active" id="tabNetBtn" onclick="switchKpiTab('net')">🌐 Сеть складов и тренды</button>
-            <button class="tab-btn" id="tabObjBtn" onclick="switchKpiTab('obj')">🏭 Детальный расчёт одного объекта</button>
-            <button class="tab-btn" id="tabPassBtn" onclick="switchKpiTab('pass')">⚙️ Паспорт и мощности складов</button>
+            <button class="tab-btn" id="tabObjBtn" onclick="switchKpiTab('obj')">🏭 Детальный расчёт объекта</button>
+            <button class="tab-btn" id="tabPassBtn" onclick="switchKpiTab('pass')">⚙️ Паспорт, План/Факт и Прошлый год</button>
         </div>
-        <div style="display:flex; gap:8px; align-items:center; font-size:12px; font-weight:700; color:var(--muted);">
-            <span>Фильтр типа:
-                <select id="netTypeFilter" onchange="renderNetworkDashboard()">
-                    <option value="ALL">Все склады сети</option>
-                    <option value="РРЦ">Только РРЦ / ДРЦ</option>
-                    <option value="Филиал">Только Филиалы</option>
+        <div style="display:flex; gap:8px; align-items:center; font-size:12px; font-weight:700; color:var(--muted); flex-wrap:wrap;">
+            <span>Разрез графика:
+                <select id="granularitySelect" onchange="renderNetworkDashboard()">
+                    <option value="day" selected>📅 По дням</option>
+                    <option value="week">📆 По неделям</option>
+                    <option value="month">🗓️ По месяцам</option>
                 </select>
             </span>
-            <button class="btn btn-outline" onclick="loadDemoNetwork()">🔄 Демо-данные</button>
+            <span>Склад на графике:
+                <select id="chartWhSelect" onchange="renderNetworkDashboard()">
+                    <option value="ALL">Вся сеть (сумма)</option>
+                </select>
+            </span>
+            <button class="btn btn-outline" onclick="loadDemoNetwork()">🔄 Демо-база</button>
         </div>
     </div>
 
+    <!-- ==================== ВКЛАДКА 1: СЕТЬ СКЛАДОВ И ТРЕНДЫ ==================== -->
     <div id="viewNetwork" style="display:flex; flex-direction:column; gap:16px;">
         <div class="kpi-cards">
             <div class="k-card" style="border-left-color:#16a34a;">
@@ -113,48 +127,51 @@
                 <div class="k-sub" style="color:#16a34a;">Отгрузка без вычерков</div>
             </div>
             <div class="k-card" style="border-left-color:#2563eb;">
-                <div class="k-title">Общий остаток хранения</div>
+                <div class="k-title">Остаток и загрузка ёмкости</div>
                 <div class="k-val" id="netStockM3">0 м³</div>
-                <div class="k-sub" id="netStockSub" style="color:#2563eb;">Средняя загрузка: 0%</div>
+                <div class="k-sub" id="netStockSub" style="color:#2563eb;">Утилизация: 0%</div>
             </div>
             <div class="k-card" style="border-left-color:#7c3aed;">
-                <div class="k-title">Общий грузооборот</div>
+                <div class="k-title">Грузооборот (План / Факт / YoY)</div>
                 <div class="k-val" id="netTurn">0 м³</div>
-                <div class="k-sub" style="color:#7c3aed;">Приёмка + отгрузка за период</div>
+                <div class="k-sub" id="netTurnSub" style="color:#7c3aed;">К прошлому году: —</div>
             </div>
             <div class="k-card" style="border-left-color:#d97706;">
-                <div class="k-title">Лучший склад сети</div>
-                <div class="k-val" id="netBest" style="font-size:18px; padding-top:4px;">—</div>
-                <div class="k-sub" id="netBestSub" style="color:#b45309;">Индекс KPI: 0%</div>
+                <div class="k-title">Выработка на 1 чел. в смену</div>
+                <div class="k-val" id="netProd">0 строк</div>
+                <div class="k-sub" id="netProdSub" style="color:#b45309;">Штат факт: 0 чел.</div>
             </div>
         </div>
-
         <div class="grid-2">
             <div class="card">
                 <div class="card-title">
-                    <span id="trendChartTitle">Динамика суточного грузооборота сети (м³) по дням</span>
+                    <span id="trendChartTitle">Динамика грузооборота (м³)</span>
                     <span id="trendBadge" style="color:#2563eb;">Тренд м³</span>
                 </div>
-                <svg id="trendSvg" viewBox="0 0 560 190" style="width:100%; height:195px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;"></svg>
+                <svg id="trendSvg" viewBox="0 0 560 195" style="width:100%; height:195px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;"></svg>
             </div>
             <div class="card">
-                <div class="card-title"><span>Рейтинг складов сети (Операционный KPI %)</span><span>Светофор</span></div>
-                <div class="bars-list" id="netRatingBars"></div>
+                <div class="card-title">
+                    <span>Сравнение: Приёмка (м³) vs Отгрузка (м³) по складам</span>
+                    <span style="font-size:11px;">🟦 Приёмка &nbsp; 🟩 Отгрузка</span>
+                </div>
+                <div class="bars-list" id="inOutBarsList"></div>
             </div>
         </div>
 
         <div class="card">
             <div class="card-title">
-                <span>Сводная матрица сравнения объектов (на основе отчёта 1С и паспорта мощностей)</span>
+                <span>Сводная матрица сравнения объектов (Факт 1С • План месяца • Сравнение с прошлым годом YoY)</span>
                 <span id="netCountLbl">Объектов: 0</span>
             </div>
             <div style="overflow-x:auto;">
                 <table>
                     <thead>
                         <tr>
-                            <th>Склад / Объект</th><th>Тип</th><th>Ср. остаток (м³)</th><th>Макс. ёмкость (м³)</th>
-                            <th>Утилизация (%)</th><th>Приёмка (м³)</th><th>Отгрузка (м³)</th>
-                            <th>Строк подбора</th><th>Вычерки (шт)</th><th>OTIF (%)</th><th>Индекс KPI</th>
+                            <th>Склад / Объект</th><th>Остаток / Ёмкость (м³)</th><th>Утилизация</th>
+                            <th>Приёмка (м³)</th><th>Отгрузка (м³)</th><th>План оборота (м³)</th>
+                            <th>Вып. плана</th><th>Прошл. год (м³)</th><th>Динамика YoY</th>
+                            <th>Штат План/Факт</th><th>OTIF (%)</th><th>Индекс KPI</th>
                         </tr>
                     </thead>
                     <tbody id="netMatrixTbody"></tbody>
@@ -162,36 +179,47 @@
             </div>
         </div>
     </div>
+
+    <!-- ==================== ВКЛАДКА 2: ДЕТАЛЬНЫЙ РАСЧЁТ ОБЪЕКТА ==================== -->
     <div id="viewObject" style="display:none; flex-direction:column; gap:16px;">
         <div class="toolbar">
             <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:12px; font-weight:700; color:var(--muted);">
-                <span>Объект: <input type="text" id="objName" value="РРЦ РОСТОВ-НА-ДОНУ" style="width:190px;"></span>
-                <span>Тип: <select id="objType"><option value="РРЦ">РРЦ / ДРЦ</option><option value="Филиал">Филиал</option></select></span>
-                <span>Период: <input type="text" id="objPeriod" value="Декабрь 2026" style="width:120px;"></span>
+                <span>Выберите склад:
+                    <select id="detailWhSelect" style="width:210px;" onchange="onDetailWhChange()"></select>
+                </span>
+                <span id="detailMonthLbl" style="color:#2563eb;">Месяц: Декабрь</span>
             </div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:12px; font-weight:700; color:var(--muted);">
-                <button class="btn btn-green" onclick="saveObjectToNetwork()">💾 Сохранить в сеть</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <button class="btn btn-green" onclick="saveObjectToNetwork()">💾 Сохранить изменения в сеть</button>
             </div>
         </div>
         <div class="grid-2">
             <div class="card">
-                <div class="card-title"><span>Операционные показатели склада (Вес / Норма / Факт)</span><span id="objTotalBadge" style="color:#16a34a;">Индекс: 0%</span></div>
+                <div class="card-title"><span>Показатели выбранного объекта (Вес / План / Факт)</span><span id="objTotalBadge" style="color:#16a34a;">Индекс: 0%</span></div>
                 <table>
-                    <thead><tr><th>Показатель</th><th>Вес %</th><th>Норма</th><th>Факт</th><th>Вып. %</th><th>Оценка</th></tr></thead>
+                    <thead><tr><th>Показатель</th><th>Вес %</th><th>План / Норма</th><th>Факт</th><th>Вып. %</th><th>Оценка</th></tr></thead>
                     <tbody id="objTbody"></tbody>
                 </table>
             </div>
             <div class="card">
-                <div class="card-title"><span>Профиль эффективности объекта</span><span>Светофор SLA</span></div>
+                <div class="card-title"><span>Профиль эффективности и сравнение с прошлым годом</span><span>Светофор SLA</span></div>
                 <div class="bars-list" id="objBarsList"></div>
             </div>
         </div>
     </div>
 
+    <!-- ==================== ВКЛАДКА 3: ПАСПОРТ, ПЛАН/ФАКТ И ПРОШЛЫЙ ГОД ==================== -->
     <div id="viewPassport" style="display:none; flex-direction:column; gap:16px;">
         <div class="toolbar">
-            <div style="font-size:12px; color:#475569; font-weight:600;">
-                Укажите реальную вместимость (м³), площадь и штат по каждому РРЦ — данные сохраняются автоматически и используются при импорте из 1С.
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:12px; font-weight:700; color:var(--muted);">
+                <span>Настройка планов и факта за месяц:
+                    <select id="passMonthSelect" onchange="renderPassportTable()">
+                        <option value="Январь">Январь</option><option value="Февраль">Февраль</option><option value="Март">Март</option>
+                        <option value="Апрель">Апрель</option><option value="Май">Май</option><option value="Июнь">Июнь</option>
+                        <option value="Июль">Июль</option><option value="Август">Август</option><option value="Сентябрь">Сентябрь</option>
+                        <option value="Октябрь">Октябрь</option><option value="Ноябрь">Ноябрь</option><option value="Декабрь" selected>Декабрь</option>
+                    </select>
+                </span>
             </div>
             <div style="display:flex; gap:8px;">
                 <button class="btn btn-outline" onclick="addPassportRow()">+ Добавить склад</button>
@@ -199,18 +227,14 @@
             </div>
         </div>
         <div class="card">
-            <div class="card-title"><span>Справочник мощностей объектов сети</span><span>Сохраняется в браузере</span></div>
+            <div class="card-title"><span>Паспорт мощностей, Планы месяца (Оборот и Штат), Факт штата и Прошлый год (YoY)</span><span>Сохраняется автоматически</span></div>
             <div style="overflow-x:auto;">
                 <table>
                     <thead>
                         <tr>
-                            <th>Название склада (как в 1С)</th>
-                            <th>Тип</th>
-                            <th>Макс. вместимость (м³)</th>
-                            <th>Площадь склада (м²)</th>
-                            <th>Доковых ворот (шт)</th>
-                            <th>Штат в смену (чел)</th>
-                            <th></th>
+                            <th>Склад (как в 1С)</th><th>Макс. ёмкость (м³)</th><th>План приёмки (м³)</th>
+                            <th>План отгрузки (м³)</th><th>План штата (чел)</th><th>Факт штата (чел)</th>
+                            <th>Прошл. год приёмка (м³)</th><th>Прошл. год отгрузка (м³)</th><th></th>
                         </tr>
                     </thead>
                     <tbody id="passportTbody"></tbody>
@@ -220,9 +244,21 @@
     </div>
 </div>
 <script>
-    const PASSPORT_KEY = 'wh_portal_passports_v1';
+    const PASSPORT_KEY = 'wh_portal_passports_v2';
+    const SESSION_KEY = 'wh_portal_kpi_last_session_v2';
+    const MONTHS_LIST = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+
     let networkData = [];
-    let trendSeries = [];
+    let rawDailyMap = {}; // { '01.12.2026': { 'РРЦ САМАРА': 105, ... } }
+    let activePeriodLabel = '';
+
+    function createDefaultMonthData(maxM3, pIn, pOut, pStaff, fStaff, lyIn, lyOut) {
+        const obj = {};
+        MONTHS_LIST.forEach(m => {
+            obj[m] = { planIn: pIn, planOut: pOut, planStaff: pStaff, factStaff: fStaff, lyIn, lyOut };
+        });
+        return obj;
+    }
 
     function getPassports() {
         try {
@@ -230,51 +266,77 @@
             if (saved && Array.isArray(saved) && saved.length > 0) return saved;
         } catch(e) {}
         return [
-            { name: 'РРЦ РОСТОВ-НА-ДОНУ', type: 'РРЦ', maxM3: 3200, area: 2800, gates: 6, staff: 18 },
-            { name: 'РРЦ САМАРА', type: 'РРЦ', maxM3: 2400, area: 2100, gates: 5, staff: 15 },
-            { name: 'РРЦ ЕКАТЕРИНБУРГ', type: 'РРЦ', maxM3: 2500, area: 2200, gates: 5, staff: 16 },
-            { name: 'РРЦ НОВОСИБИРСК', type: 'РРЦ', maxM3: 2200, area: 1900, gates: 4, staff: 14 },
-            { name: 'РРЦ КРАСНОДАР', type: 'РРЦ', maxM3: 1500, area: 1300, gates: 4, staff: 10 },
-            { name: 'РРЦ ВЛАДИВОСТОК', type: 'РРЦ', maxM3: 1000, area: 900, gates: 3, staff: 8 }
+            { name: 'РРЦ РОСТОВ-НА-ДОНУ', maxM3: 3200, months: createDefaultMonthData(3200, 90, 60, 18, 17, 70, 45) },
+            { name: 'РРЦ САМАРА', maxM3: 2400, months: createDefaultMonthData(2400, 50, 80, 15, 15, 30, 65) },
+            { name: 'РРЦ ЕКАТЕРИНБУРГ', maxM3: 2500, months: createDefaultMonthData(2500, 65, 75, 16, 15, 50, 60) },
+            { name: 'РРЦ НОВОСИБИРСК', maxM3: 2200, months: createDefaultMonthData(2200, 50, 60, 14, 14, 38, 48) },
+            { name: 'РРЦ КРАСНОДАР', maxM3: 1500, months: createDefaultMonthData(1500, 40, 35, 10, 10, 28, 22) },
+            { name: 'РРЦ ВЛАДИВОСТОК', maxM3: 1000, months: createDefaultMonthData(1000, 25, 20, 8, 8, 18, 12) }
         ];
     }
 
     let warehousePassports = getPassports();
 
-    const OBJ_TEMPLATE = [
-        { id: 'otif', cat: '1. Клиентский сервис и SLA', name: 'OTIF — отгрузка без вычерков (%)', dir: 'up', weight: 30, plan: 99.0, fact: 100.0 },
-        { id: 'util', cat: '2. Загрузка и вместимость', name: 'Утилизация объёма хранения (%)', dir: 'up', weight: 25, plan: 85.0, fact: 87.7 },
-        { id: 'ira', cat: '2. Загрузка и вместимость', name: 'Точность адресного хранения IRA (%)', dir: 'up', weight: 20, plan: 99.5, fact: 99.7 },
-        { id: 'dts', cat: '3. Скорость обработки потока', name: 'Dock-to-Stock — постановка приёмки (часы, меньше=лучше)', dir: 'down', weight: 25, plan: 3.5, fact: 2.8 }
-    ];
-    let objItems = JSON.parse(JSON.stringify(OBJ_TEMPLATE));
-
-    function calcWarehouseIndex(w) {
-        const sOtif = Math.min(110, (w.otif / 99.0) * 100) * 0.40;
-        const utilPct = w.maxM3 > 0 ? (w.stockM3 / w.maxM3) * 100 : 75;
-        const sUtil = Math.min(110, (utilPct / 85.0) * 100) * 0.30;
-        const flowRatio = ((w.inM3 + w.outM3) / Math.max(1, w.stockM3)) * 100;
-        const sFlow = Math.min(110, 88 + flowRatio * 1.5) * 0.30;
-        return Number((sOtif + sUtil + sFlow).toFixed(1));
+    function getWhMonthPlan(whName, monthName) {
+        const p = warehousePassports.find(item => item.name.toUpperCase() === whName.toUpperCase());
+        if (p && p.months && p.months[monthName]) return { maxM3: p.maxM3, ...p.months[monthName] };
+        return { maxM3: 2500, planIn: 50, planOut: 50, planStaff: 12, factStaff: 12, lyIn: 40, lyOut: 40 };
     }
 
-    function loadDemoNetwork() {
-        const defaults = [
-            { name: 'РРЦ РОСТОВ-НА-ДОНУ', type: 'РРЦ', stockM3: 2805, inM3: 75, outM3: 48, pickLines: 229, cutPcs: 0, otif: 100.0 },
-            { name: 'РРЦ САМАРА', type: 'РРЦ', stockM3: 1954, inM3: 32, outM3: 73, pickLines: 399, cutPcs: 0, otif: 100.0 },
-            { name: 'РРЦ ЕКАТЕРИНБУРГ', type: 'РРЦ', stockM3: 1898, inM3: 55, outM3: 68, pickLines: 294, cutPcs: 0, otif: 100.0 },
-            { name: 'РРЦ НОВОСИБИРСК', type: 'РРЦ', stockM3: 1621, inM3: 41, outM3: 52, pickLines: 331, cutPcs: 0, otif: 100.0 },
-            { name: 'РРЦ КРАСНОДАР', type: 'РРЦ', stockM3: 1030, inM3: 31, outM3: 25, pickLines: 167, cutPcs: 0, otif: 100.0 },
-            { name: 'РРЦ ВЛАДИВОСТОК', type: 'РРЦ', stockM3: 653, inM3: 21, outM3: 14, pickLines: 61, cutPcs: 0, otif: 100.0 }
-        ];
-        networkData = defaults.map(d => {
-            const pass = warehousePassports.find(p => p.name.toUpperCase() === d.name.toUpperCase());
-            return { ...d, maxM3: pass ? pass.maxM3 : 2500 };
-        });
-        trendSeries = [
-            { month: '01.12', val: 575 }, { month: '02.12', val: 135 }, { month: '03.12', val: 227 }
-        ];
+    function saveLastSession() {
+        try {
+            const payload = {
+                month: document.getElementById('globalMonthSelect').value,
+                granularity: document.getElementById('granularitySelect').value,
+                periodLabel: activePeriodLabel,
+                networkData,
+                rawDailyMap
+            };
+            localStorage.setItem(SESSION_KEY, JSON.stringify(payload));
+        } catch(e) {}
+    }
+
+    function loadLastSession() {
+        try {
+            const raw = localStorage.getItem(SESSION_KEY);
+            if (!raw) return false;
+            const s = JSON.parse(raw);
+            if (!s || !Array.isArray(s.networkData) || s.networkData.length === 0) return false;
+            if (s.month) document.getElementById('globalMonthSelect').value = s.month;
+            if (s.granularity) document.getElementById('granularitySelect').value = s.granularity;
+            activePeriodLabel = s.periodLabel || '';
+            networkData = s.networkData;
+            rawDailyMap = s.rawDailyMap || {};
+            syncWarehouseSelectors();
+            renderNetworkDashboard();
+            return true;
+        } catch(e) { return false; }
+    }
+
+    function syncWarehouseSelectors() {
+        const chartSel = document.getElementById('chartWhSelect');
+        const detailSel = document.getElementById('detailWhSelect');
+        const prevChart = chartSel ? chartSel.value : 'ALL';
+        const prevDetail = detailSel ? detailSel.value : '';
+
+        if (chartSel) {
+            chartSel.innerHTML = `<option value="ALL">Вся сеть (сумма)</option>` +
+                networkData.map(w => `<option value="${w.name}">${w.name}</option>`).join('');
+            if ([...chartSel.options].some(o => o.value === prevChart)) chartSel.value = prevChart;
+        }
+        if (detailSel) {
+            detailSel.innerHTML = networkData.map(w => `<option value="${w.name}">${w.name}</option>`).join('');
+            if ([...detailSel.options].some(o => o.value === prevDetail)) detailSel.value = prevDetail;
+        }
+    }
+
+    function onGlobalMonthChange() {
+        const m = document.getElementById('globalMonthSelect').value;
+        const pSel = document.getElementById('passMonthSelect');
+        if (pSel) pSel.value = m;
+        saveLastSession();
         renderNetworkDashboard();
+        if (document.getElementById('viewObject').style.display === 'flex') onDetailWhChange();
     }
 
     function switchKpiTab(tab) {
@@ -284,260 +346,315 @@
         document.getElementById('viewNetwork').style.display = tab === 'net' ? 'flex' : 'none';
         document.getElementById('viewObject').style.display = tab === 'obj' ? 'flex' : 'none';
         document.getElementById('viewPassport').style.display = tab === 'pass' ? 'flex' : 'none';
-        if (tab === 'obj') { renderObjectTable(); recalcObjectKPI(); }
-        if (tab === 'pass') { renderPassportTable(); }
+        if (tab === 'obj') { syncWarehouseSelectors(); onDetailWhChange(); }
+        if (tab === 'pass') {
+            document.getElementById('passMonthSelect').value = document.getElementById('globalMonthSelect').value;
+            renderPassportTable();
+        }
     }
 
     function renderPassportTable() {
+        const m = document.getElementById('passMonthSelect').value;
         const tbody = document.getElementById('passportTbody');
         if (!tbody) return;
-        tbody.innerHTML = warehousePassports.map((p, idx) => `
-            <tr>
-                <td><input type="text" value="${p.name}" style="width:210px;" onchange="warehousePassports[${idx}].name=this.value.trim()"></td>
-                <td>
-                    <select onchange="warehousePassports[${idx}].type=this.value">
-                        <option value="РРЦ" ${p.type==='РРЦ'?'selected':''}>РРЦ</option>
-                        <option value="Филиал" ${p.type==='Филиал'?'selected':''}>Филиал</option>
-                    </select>
-                </td>
-                <td><input type="number" class="fact-inp" style="width:105px;" value="${p.maxM3}" min="10" step="50" onchange="warehousePassports[${idx}].maxM3=parseFloat(this.value)||1000"></td>
-                <td><input type="number" style="width:95px;" value="${p.area}" min="10" step="50" onchange="warehousePassports[${idx}].area=parseFloat(this.value)||1000"></td>
-                <td><input type="number" style="width:75px;" value="${p.gates}" min="1" max="50" onchange="warehousePassports[${idx}].gates=parseInt(this.value)||2"></td>
-                <td><input type="number" style="width:80px;" value="${p.staff}" min="1" max="500" onchange="warehousePassports[${idx}].staff=parseInt(this.value)||5"></td>
+        tbody.innerHTML = warehousePassports.map((p, idx) => {
+            if (!p.months) p.months = createDefaultMonthData(p.maxM3 || 2000, 50, 50, 12, 12, 40, 40);
+            if (!p.months[m]) p.months[m] = { planIn: 50, planOut: 50, planStaff: 12, factStaff: 12, lyIn: 40, lyOut: 40 };
+            const md = p.months[m];
+            return `<tr>
+                <td><input type="text" value="${p.name}" style="width:185px;" onchange="warehousePassports[${idx}].name=this.value.trim()"></td>
+                <td><input type="number" style="width:85px;" value="${p.maxM3}" onchange="warehousePassports[${idx}].maxM3=parseFloat(this.value)||1000"></td>
+                <td><input type="number" class="plan-inp" value="${md.planIn}" onchange="warehousePassports[${idx}].months['${m}'].planIn=parseFloat(this.value)||0"></td>
+                <td><input type="number" class="plan-inp" value="${md.planOut}" onchange="warehousePassports[${idx}].months['${m}'].planOut=parseFloat(this.value)||0"></td>
+                <td><input type="number" class="plan-inp" style="width:65px;" value="${md.planStaff}" onchange="warehousePassports[${idx}].months['${m}'].planStaff=parseInt(this.value)||1"></td>
+                <td><input type="number" class="fact-inp" style="width:65px;" value="${md.factStaff}" onchange="warehousePassports[${idx}].months['${m}'].factStaff=parseInt(this.value)||1"></td>
+                <td><input type="number" style="width:80px;" value="${md.lyIn}" onchange="warehousePassports[${idx}].months['${m}'].lyIn=parseFloat(this.value)||0"></td>
+                <td><input type="number" style="width:80px;" value="${md.lyOut}" onchange="warehousePassports[${idx}].months['${m}'].lyOut=parseFloat(this.value)||0"></td>
                 <td><button onclick="warehousePassports.splice(${idx},1); renderPassportTable();" style="background:#fee2e2; color:#dc2626; border:none; border-radius:4px; padding:4px 8px; cursor:pointer; font-weight:800;">✕</button></td>
-            </tr>
-        `).join('');
+            </tr>`;
+        }).join('');
     }
-
     function addPassportRow() {
-        warehousePassports.push({ name: 'НОВЫЙ СКЛАД', type: 'РРЦ', maxM3: 2000, area: 1800, gates: 4, staff: 12 });
+        warehousePassports.push({ name: 'НОВЫЙ СКЛАД', maxM3: 2000, months: createDefaultMonthData(2000, 50, 50, 12, 12, 40, 40) });
         renderPassportTable();
     }
 
     function savePassportData() {
         localStorage.setItem(PASSPORT_KEY, JSON.stringify(warehousePassports));
-        networkData.forEach(w => {
-            const pass = warehousePassports.find(p => p.name.toUpperCase() === w.name.toUpperCase());
-            if (pass && pass.maxM3 > 0) w.maxM3 = pass.maxM3;
-        });
+        const m = document.getElementById('passMonthSelect').value;
+        document.getElementById('globalMonthSelect').value = m;
+        saveLastSession();
         switchKpiTab('net');
         renderNetworkDashboard();
-        alert('Паспортные мощности складов сохранены и пересчитаны!');
+        alert(`Планы, штат и данные прошлого года за месяц «${m}» сохранены!`);
     }
-    function renderNetworkDashboard() {
-        const filter = document.getElementById('netTypeFilter').value;
-        const list = (filter === 'ALL' ? networkData : networkData.filter(w => w.type.toLowerCase().includes(filter.toLowerCase())))
-            .map(w => ({ ...w, util: w.maxM3 > 0 ? Math.min(100, Math.round((w.stockM3 / w.maxM3) * 100)) : 0, index: calcWarehouseIndex(w) }))
-            .sort((a, b) => b.index - a.index);
 
-        document.getElementById('netCountLbl').textContent = `Объектов: ${list.length}`;
-        if (list.length === 0) return;
+    function calcRowMetrics(w, monthName) {
+        const p = getWhMonthPlan(w.name, monthName);
+        const util = p.maxM3 > 0 ? Math.min(100, Math.round((w.stockM3 / p.maxM3) * 100)) : 0;
+        const factTurn = (w.inM3 || 0) + (w.outM3 || 0);
+        const planTurn = (p.planIn || 0) + (p.planOut || 0);
+        const lyTurn = (p.lyIn || 0) + (p.lyOut || 0);
+
+        const planPct = planTurn > 0 ? (factTurn / planTurn) * 100 : 100;
+        const yoyPct = lyTurn > 0 ? ((factTurn - lyTurn) / lyTurn) * 100 : 0;
+
+        const sOtif = Math.min(110, (w.otif / 99.0) * 100) * 0.35;
+        const sPlan = Math.min(115, planPct) * 0.35;
+        const sUtil = Math.min(110, (util / 85.0) * 100) * 0.30;
+        const index = Number((sOtif + sPlan + sUtil).toFixed(1));
+
+        return { ...w, ...p, util, factTurn, planTurn, lyTurn, planPct, yoyPct, index };
+    }
+
+    function renderNetworkDashboard() {
+        const monthName = document.getElementById('globalMonthSelect').value;
+        document.getElementById('netCountLbl').textContent = `Объектов: ${networkData.length} • Месяц плана: ${monthName}`;
+        if (networkData.length === 0) {
+            document.getElementById('netMatrixTbody').innerHTML = `<tr><td colspan="12" style="text-align:center; padding:24px; color:#64748b;">Нет данных. Нажмите «📥 Забрать из 1С» или «🔄 Демо-база».</td></tr>`;
+            document.getElementById('trendSvg').innerHTML = '';
+            document.getElementById('inOutBarsList').innerHTML = '';
+            return;
+        }
+
+        const list = networkData.map(w => calcRowMetrics(w, monthName)).sort((a, b) => b.index - a.index);
 
         const avgOtif = list.reduce((s, w) => s + w.otif, 0) / list.length;
         const sumStock = list.reduce((s, w) => s + (w.stockM3 || 0), 0);
         const sumMax = list.reduce((s, w) => s + (w.maxM3 || 0), 0);
         const avgUtil = sumMax > 0 ? Math.round((sumStock / sumMax) * 100) : 0;
-        const sumTurn = list.reduce((s, w) => s + (w.inM3 || 0) + (w.outM3 || 0), 0);
-        const best = list[0];
+
+        const sumFactTurn = list.reduce((s, w) => s + w.factTurn, 0);
+        const sumPlanTurn = list.reduce((s, w) => s + w.planTurn, 0);
+        const sumLyTurn = list.reduce((s, w) => s + w.lyTurn, 0);
+        const totalYoy = sumLyTurn > 0 ? ((sumFactTurn - sumLyTurn) / sumLyTurn) * 100 : 0;
+
+        const sumPicks = list.reduce((s, w) => s + (w.pickLines || 0), 0);
+        const sumFactStaff = list.reduce((s, w) => s + (w.factStaff || 1), 0);
+        const picksPerMan = sumFactStaff > 0 ? Math.round(sumPicks / sumFactStaff) : 0;
 
         document.getElementById('netOtif').textContent = avgOtif.toFixed(1) + '%';
-        document.getElementById('netStockM3').textContent = Math.round(sumStock).toLocaleString('ru-RU') + ' м³';
-        document.getElementById('netStockSub').textContent = `Средняя загрузка ёмкости: ${avgUtil}%`;
-        document.getElementById('netTurn').textContent = Math.round(sumTurn).toLocaleString('ru-RU') + ' м³';
-        document.getElementById('netBest').textContent = best.name;
-        document.getElementById('netBestSub').textContent = `Индекс KPI: ${best.index}%`;
+        document.getElementById('netStockM3').textContent = `${Math.round(sumStock).toLocaleString('ru-RU')} м³`;
+        document.getElementById('netStockSub').textContent = `Утилизация ёмкости: ${avgUtil}% из ${Math.round(sumMax).toLocaleString('ru-RU')} м³`;
+        document.getElementById('netTurn').textContent = `${Math.round(sumFactTurn).toLocaleString('ru-RU')} м³`;
+        document.getElementById('netTurnSub').textContent = `План: ${Math.round(sumPlanTurn)} м³ • YoY: ${totalYoy >= 0 ? '+' : ''}${totalYoy.toFixed(1)}%`;
+        document.getElementById('netProd').textContent = `${picksPerMan} строк`;
+        document.getElementById('netProdSub').textContent = `Штат факт: ${sumFactStaff} чел. • Всего строк: ${Math.round(sumPicks)}`;
 
         renderTrendSvg();
-
-        document.getElementById('netRatingBars').innerHTML = list.map((w, i) => {
-            const col = w.index >= 96 ? '#16a34a' : (w.index >= 88 ? '#2563eb' : (w.index >= 82 ? '#d97706' : '#dc2626'));
-            const barW = Math.min(100, (w.index / 110) * 100);
-            return `
-                <div class="bar-item">
-                    <div class="bar-top"><span>${i + 1}. ${w.name}</span><span style="color:${col}">${w.index}%</span></div>
-                    <div class="bar-track"><div class="bar-fill" style="width:${barW}%; background:${col};"></div></div>
-                </div>`;
-        }).join('');
+        renderInOutChart(list);
 
         document.getElementById('netMatrixTbody').innerHTML = list.map(w => {
             const badgeCls = w.index >= 96 ? 'st-ok' : (w.index >= 85 ? 'st-warn' : 'st-bad');
-            const utilCol = w.util >= 92 ? '#dc2626' : (w.util >= 75 ? '#16a34a' : '#2563eb');
-            return `
-                <tr style="cursor:pointer;" onclick="openWarehouseInDetail('${w.name.replace(/'/g, "\\'")}')">
-                    <td><b>${w.name}</b></td>
-                    <td>${w.type}</td>
-                    <td><b>${Math.round(w.stockM3).toLocaleString('ru-RU')}</b></td>
-                    <td style="color:#64748b;">${Math.round(w.maxM3).toLocaleString('ru-RU')}</td>
-                    <td style="color:${utilCol}; font-weight:800;">${w.util}%</td>
-                    <td style="color:#2563eb; font-weight:700;">${Number(w.inM3.toFixed(1))}</td>
-                    <td style="color:#16a34a; font-weight:700;">${Number(w.outM3.toFixed(1))}</td>
-                    <td>${Math.round(w.pickLines)}</td>
-                    <td style="color:${w.cutPcs > 0 ? '#dc2626' : '#64748b'}; font-weight:700;">${w.cutPcs}</td>
-                    <td style="color:${w.otif >= 97 ? '#16a34a' : '#dc2626'}; font-weight:700;">${w.otif.toFixed(1)}%</td>
-                    <td><span class="pill ${badgeCls}">${w.index}%</span></td>
-                </tr>`;
+            const yoyCol = w.yoyPct >= 0 ? '#16a34a' : '#dc2626';
+            const planCol = w.planPct >= 95 ? '#16a34a' : '#d97706';
+            return `<tr>
+                <td><b>${w.name}</b></td>
+                <td><b>${Math.round(w.stockM3)}</b> / <span style="color:#64748b;">${w.maxM3}</span></td>
+                <td><b>${w.util}%</b></td>
+                <td style="color:#2563eb; font-weight:700;">${Number(w.inM3.toFixed(1))}</td>
+                <td style="color:#16a34a; font-weight:700;">${Number(w.outM3.toFixed(1))}</td>
+                <td>${w.planTurn}</td>
+                <td style="color:${planCol}; font-weight:800;">${w.planPct.toFixed(0)}%</td>
+                <td>${w.lyTurn}</td>
+                <td style="color:${yoyCol}; font-weight:800;">${w.yoyPct >= 0 ? '+' : ''}${w.yoyPct.toFixed(1)}%</td>
+                <td>${w.planStaff} / <b>${w.factStaff}</b></td>
+                <td>${w.otif.toFixed(1)}%</td>
+                <td><span class="pill ${badgeCls}">${w.index}%</span></td>
+            </tr>`;
         }).join('');
+    }
+
+    function buildAggregatedSeries() {
+        const gran = document.getElementById('granularitySelect').value;
+        const targetWh = document.getElementById('chartWhSelect').value;
+        const sortedDates = Object.keys(rawDailyMap).sort((a, b) => {
+            const [da, ma, ya] = a.split('.').map(Number);
+            const [db, mb, yb] = b.split('.').map(Number);
+            return new Date(ya, ma - 1, da) - new Date(yb, mb - 1, db);
+        });
+
+        const buckets = {};
+        sortedDates.forEach(dStr => {
+            const whMap = rawDailyMap[dStr] || {};
+            let val = 0;
+            if (targetWh === 'ALL') {
+                val = Object.values(whMap).reduce((s, v) => s + v, 0);
+            } else {
+                val = whMap[targetWh] || 0;
+            }
+            const [dd, mm, yyyy] = dStr.split('.').map(Number);
+            let key = dStr.slice(0, 5);
+            if (gran === 'week') {
+                const wk = Math.ceil(dd / 7);
+                key = `Нед ${wk} (${String(mm).padStart(2, '0')})`;
+            } else if (gran === 'month') {
+                key = MONTHS_LIST[(mm || 1) - 1] || dStr.slice(3);
+            }
+            buckets[key] = (buckets[key] || 0) + val;
+        });
+
+        return Object.entries(buckets).map(([label, val]) => ({ label, val: Math.round(val) }));
     }
 
     function renderTrendSvg() {
         const svg = document.getElementById('trendSvg');
-        if (!trendSeries || trendSeries.length === 0) { svg.innerHTML = ''; return; }
-        const vals = trendSeries.map(d => d.val);
+        const series = buildAggregatedSeries();
+        const targetWh = document.getElementById('chartWhSelect').value;
+        const granLbl = { day: 'по дням', week: 'по неделям', month: 'по месяцам' }[document.getElementById('granularitySelect').value];
+        document.getElementById('trendChartTitle').textContent = `Грузооборот (м³) ${granLbl} • ${targetWh === 'ALL' ? 'Вся сеть' : targetWh}`;
+
+        if (series.length === 0) { svg.innerHTML = ''; return; }
+        const vals = series.map(d => d.val);
         const minV = Math.min(...vals) * 0.85;
-        const maxV = Math.max(...vals) * 1.12;
+        const maxV = Math.max(...vals) * 1.15;
         const span = Math.max(1, maxV - minV);
 
         const avgV = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
-        const badge = document.getElementById('trendBadge');
-        badge.textContent = `Средний поток: ${avgV} м³ / день`;
-        badge.style.color = '#2563eb';
+        document.getElementById('trendBadge').textContent = `Среднее за период: ${avgV} м³`;
 
-        const pts = trendSeries.map((d, i) => {
-            const x = 48 + (i * (470 / Math.max(1, trendSeries.length - 1)));
-            const y = 148 - ((d.val - minV) / span) * 110;
-            return { x, y, month: d.month, val: d.val };
+        const pts = series.map((d, i) => {
+            const x = series.length === 1 ? 280 : (48 + (i * (470 / (series.length - 1))));
+            const y = 148 - ((d.val - minV) / span) * 108;
+            return { x, y, label: d.label, val: d.val };
         });
 
         const poly = pts.map(p => `${p.x},${p.y}`).join(' ');
-        const area = `48,155 ${poly} ${pts[pts.length - 1].x},155`;
+        const area = pts.length > 1 ? `${pts[0].x},155 ${poly} ${pts[pts.length - 1].x},155` : '';
 
         svg.innerHTML = `
             <line x1="35" y1="155" x2="530" y2="155" stroke="#cbd5e1" stroke-width="1"/>
-            <polygon points="${area}" fill="rgba(37,99,235,0.10)"/>
-            <polyline points="${poly}" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round"/>
+            ${area ? `<polygon points="${area}" fill="rgba(37,99,235,0.10)"/>` : ''}
+            ${pts.length > 1 ? `<polyline points="${poly}" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round"/>` : ''}
             ${pts.map(p => `
                 <circle cx="${p.x}" cy="${p.y}" r="5" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
-                <text x="${p.x}" y="${p.y - 10}" text-anchor="middle" font-size="11" font-weight="800" fill="#1e40af">${Math.round(p.val)} м³</text>
-                <text x="${p.x}" y="174" text-anchor="middle" font-size="11" font-weight="600" fill="#64748b">${p.month}</text>
+                <text x="${p.x}" y="${p.y - 10}" text-anchor="middle" font-size="11" font-weight="800" fill="#1e40af">${p.val} м³</text>
+                <text x="${p.x}" y="175" text-anchor="middle" font-size="11" font-weight="600" fill="#64748b">${p.label}</text>
             `).join('')}
         `;
     }
 
-    function openWarehouseInDetail(name) {
-        const w = networkData.find(item => item.name === name);
-        if (!w) return;
-        document.getElementById('objName').value = w.name;
-        document.getElementById('objType').value = w.type.includes('РРЦ') ? 'РРЦ' : 'Филиал';
-        const utilPct = w.maxM3 > 0 ? Number(((w.stockM3 / w.maxM3) * 100).toFixed(1)) : 80;
-        objItems.forEach(it => {
-            if (it.id === 'otif') it.fact = w.otif;
-            if (it.id === 'util') it.fact = utilPct;
-        });
-        switchKpiTab('obj');
+    function renderInOutChart(list) {
+        const box = document.getElementById('inOutBarsList');
+        if (!box) return;
+        const maxVal = Math.max(1, ...list.map(w => Math.max(w.inM3, w.outM3)));
+        box.innerHTML = list.map(w => {
+            const wIn = Math.min(100, (w.inM3 / maxVal) * 100);
+            const wOut = Math.min(100, (w.outM3 / maxVal) * 100);
+            return `
+                <div class="bar-item">
+                    <div class="bar-top">
+                        <span>${w.name}</span>
+                        <span><b style="color:#2563eb;">Приём: ${w.inM3.toFixed(1)}</b> / <b style="color:#16a34a;">Отгр: ${w.outM3.toFixed(1)} м³</b></span>
+                    </div>
+                    <div class="dual-bar">
+                        <div class="dual-in" style="width:${wIn}%;" title="Приёмка: ${w.inM3} м³"></div>
+                        <div class="dual-out" style="width:${wOut}%;" title="Отгрузка: ${w.outM3} м³"></div>
+                    </div>
+                </div>`;
+        }).join('');
+    }
+    let detailObjRows = [];
+
+    function onDetailWhChange() {
+        const whName = document.getElementById('detailWhSelect').value;
+        const monthName = document.getElementById('globalMonthSelect').value;
+        document.getElementById('detailMonthLbl').textContent = `Месяц плана: ${monthName}`;
+        const rawW = networkData.find(w => w.name === whName) || networkData[0];
+        if (!rawW) return;
+
+        const m = calcRowMetrics(rawW, monthName);
+        const prodPlan = m.planStaff > 0 ? Math.round((m.planTurn / m.planStaff) * 10) / 10 : 10;
+        const prodFact = m.factStaff > 0 ? Math.round((m.factTurn / m.factStaff) * 10) / 10 : 0;
+
+        detailObjRows = [
+            { id: 'otif', cat: '1. Клиентский сервис и качество', name: 'OTIF — отгрузка без вычерков (%)', weight: 25, plan: 99.0, fact: m.otif },
+            { id: 'turn', cat: '2. Выполнение плана грузооборота', name: 'Общий грузооборот приёмка + отгрузка (м³)', weight: 30, plan: m.planTurn, fact: Number(m.factTurn.toFixed(1)) },
+            { id: 'util', cat: '3. Использование мощностей и штата', name: 'Утилизация объёма хранения (%)', weight: 25, plan: 85.0, fact: m.util },
+            { id: 'prod', cat: '3. Использование мощностей и штата', name: 'Выработка грузооборота на 1 сотр. (м³/чел)', weight: 20, plan: prodPlan, fact: prodFact }
+        ];
+        renderDetailObjectTable(m);
     }
 
-    function renderObjectTable() {
+    function renderDetailObjectTable(m) {
         let lastCat = '';
-        document.getElementById('objTbody').innerHTML = objItems.map((it, idx) => {
+        document.getElementById('objTbody').innerHTML = detailObjRows.map((it, idx) => {
             let h = '';
             if (it.cat !== lastCat) { lastCat = it.cat; h = `<tr class="cat-row"><td colspan="6">${it.cat}</td></tr>`; }
             return h + `<tr>
                 <td><b>${it.name}</b></td>
-                <td><input type="number" style="width:54px;" value="${it.weight}" oninput="objItems[${idx}].weight=parseFloat(this.value)||0;recalcObjectKPI()"></td>
-                <td><input type="number" step="0.01" style="width:72px;" value="${it.plan}" oninput="objItems[${idx}].plan=parseFloat(this.value)||0;recalcObjectKPI()"></td>
-                <td><input type="number" class="fact-inp" step="0.01" value="${it.fact}" oninput="objItems[${idx}].fact=parseFloat(this.value)||0;recalcObjectKPI()"></td>
-                <td id="oful_${idx}" style="font-weight:700;">0%</td>
-                <td id="ost_${idx}"></td>
+                <td><input type="number" style="width:52px;" value="${it.weight}" oninput="detailObjRows[${idx}].weight=parseFloat(this.value)||0;recalcDetailKPI()"></td>
+                <td><input type="number" step="0.1" style="width:74px;" value="${it.plan}" oninput="detailObjRows[${idx}].plan=parseFloat(this.value)||0;recalcDetailKPI()"></td>
+                <td><input type="number" class="fact-inp" step="0.1" value="${it.fact}" oninput="detailObjRows[${idx}].fact=parseFloat(this.value)||0;recalcDetailKPI()"></td>
+                <td id="dful_${idx}" style="font-weight:700;">0%</td>
+                <td id="dst_${idx}"></td>
             </tr>`;
         }).join('');
+        recalcDetailKPI(m);
     }
-    function recalcObjectKPI() {
+
+    function recalcDetailKPI(m) {
         let total = 0, bars = [];
-        objItems.forEach((it, idx) => {
-            const ful = it.dir === 'up' ? (it.plan > 0 ? Math.min(120, (it.fact / it.plan) * 100) : 0) : (it.fact > 0 ? Math.min(120, (it.plan / it.fact) * 100) : 120);
+        detailObjRows.forEach((it, idx) => {
+            const ful = it.plan > 0 ? Math.min(120, (it.fact / it.plan) * 100) : 100;
             total += (ful * it.weight) / 100;
             const col = ful < 85 ? '#dc2626' : (ful < 98 ? '#d97706' : '#16a34a');
             const cls = ful < 85 ? 'st-bad' : (ful < 98 ? 'st-warn' : 'st-ok');
-            const lbl = ful < 85 ? '🔴 Отклонение' : (ful < 98 ? '🟡 Допустимо' : '🟢 Целевой');
-            document.getElementById(`oful_${idx}`).textContent = ful.toFixed(1) + '%';
-            document.getElementById(`ost_${idx}`).innerHTML = `<span class="pill ${cls}">${lbl}</span>`;
-            bars.push(`<div class="bar-item"><div class="bar-top"><span>${it.name.split(' — ')[0]}</span><span style="color:${col}">${ful.toFixed(1)}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, (ful / 110) * 100)}%;background:${col};"></div></div></div>`);
+            const lbl = ful < 85 ? '🔴 Ниже плана' : (ful < 98 ? '🟡 В норме' : '🟢 Выполнено');
+            document.getElementById(`dful_${idx}`).textContent = ful.toFixed(1) + '%';
+            document.getElementById(`dst_${idx}`).innerHTML = `<span class="pill ${cls}">${lbl}</span>`;
+            bars.push(`<div class="bar-item"><div class="bar-top"><span>${it.name}</span><span style="color:${col}">${ful.toFixed(1)}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, (ful / 110) * 100)}%;background:${col};"></div></div></div>`);
         });
+        if (m) {
+            const yoyCol = m.yoyPct >= 0 ? '#16a34a' : '#dc2626';
+            bars.push(`<div style="margin-top:8px; padding:10px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0; font-size:12px;">
+                <b>Сравнение с прошлым годом (YoY):</b> Факт <b>${m.factTurn.toFixed(1)} м³</b> против <b>${m.lyTurn} м³</b> в прошлом году (<span style="color:${yoyCol}; font-weight:800;">${m.yoyPct >= 0 ? '+' : ''}${m.yoyPct.toFixed(1)}%</span>).<br>
+                <b>Штат смены:</b> План <b>${m.planStaff} чел.</b> / Факт <b>${m.factStaff} чел.</b>
+            </div>`);
+        }
         document.getElementById('objTotalBadge').textContent = `Индекс объекта: ${total.toFixed(1)}%`;
         document.getElementById('objBarsList').innerHTML = bars.join('');
     }
 
     function saveObjectToNetwork() {
-        const name = document.getElementById('objName').value.trim() || 'Склад';
-        const type = document.getElementById('objType').value;
-        const getF = (id, def) => (objItems.find(x => x.id === id) || { fact: def }).fact;
-        const pass = warehousePassports.find(p => p.name.toUpperCase() === name.toUpperCase());
-        const maxM3 = pass ? pass.maxM3 : 2500;
-        const rec = { name, type, stockM3: Math.round(maxM3 * (getF('util', 80) / 100)), maxM3, inM3: 50, outM3: 50, pickLines: 200, cutPcs: 0, otif: getF('otif', 99) };
-        const idx = networkData.findIndex(w => w.name.toLowerCase() === name.toLowerCase());
-        if (idx >= 0) networkData[idx] = { ...networkData[idx], ...rec }; else networkData.push(rec);
-        switchKpiTab('net'); renderNetworkDashboard();
+        const whName = document.getElementById('detailWhSelect').value;
+        const w = networkData.find(item => item.name === whName);
+        if (!w) return;
+        const otifRow = detailObjRows.find(r => r.id === 'otif');
+        if (otifRow) w.otif = otifRow.fact;
+        saveLastSession();
+        switchKpiTab('net');
+        renderNetworkDashboard();
     }
 
-    function downloadNetworkTemplate() {
-        const rows = [
-            ['Склад', 'Тип', 'Ср. остаток (м3)', 'Макс. ёмкость (м3)', 'Приёмка (м3)', 'Отгрузка (м3)', 'Строк подбора', 'Вычерки (шт)', 'OTIF (%)'],
-            ['РРЦ РОСТОВ-НА-ДОНУ', 'РРЦ', 2805, 3200, 75, 48, 229, 0, 100],
-            ['РРЦ САМАРА', 'РРЦ', 1954, 2400, 32, 73, 399, 0, 100]
+    function loadDemoNetwork() {
+        networkData = [
+            { name: 'РРЦ РОСТОВ-НА-ДОНУ', stockM3: 2805, inM3: 75, outM3: 48, pickLines: 229, cutPcs: 0, otif: 100.0 },
+            { name: 'РРЦ САМАРА', stockM3: 1954, inM3: 32, outM3: 73, pickLines: 399, cutPcs: 0, otif: 100.0 },
+            { name: 'РРЦ ЕКАТЕРИНБУРГ', stockM3: 1898, inM3: 55, outM3: 68, pickLines: 294, cutPcs: 0, otif: 100.0 },
+            { name: 'РРЦ НОВОСИБИРСК', stockM3: 1621, inM3: 41, outM3: 52, pickLines: 331, cutPcs: 0, otif: 100.0 },
+            { name: 'РРЦ КРАСНОДАР', stockM3: 1030, inM3: 31, outM3: 25, pickLines: 167, cutPcs: 0, otif: 100.0 },
+            { name: 'РРЦ ВЛАДИВОСТОК', stockM3: 653, inM3: 21, outM3: 14, pickLines: 61, cutPcs: 0, otif: 100.0 }
         ];
-        const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-        a.download = 'shablon_KPI_seti_m3.csv';
-        a.click();
-    }
-
-    function handleExcelUpload(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function(evt) {
-            const buf = new Uint8Array(evt.target.result);
-            let rows = [];
-            if (typeof XLSX !== 'undefined' && ((buf[0] === 0x50 && buf[1] === 0x4B) || /\.xlsx?$/i.test(file.name))) {
-                const wb = XLSX.read(buf, { type: 'array' });
-                rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
-            } else {
-                let text = new TextDecoder('utf-8').decode(buf);
-                if (text.includes('\uFFFD')) text = new TextDecoder('windows-1251').decode(buf);
-                rows = text.split(/\r?\n/).filter(l => l.trim() !== '').map(l => l.split(l.includes(';') ? ';' : ',').map(s => s.replace(/^"|"$/g, '').trim()));
-            }
-            const num = (v) => parseFloat(String(v || '0').replace(/\s+/g, '').replace(',', '.')) || 0;
-            const newWh = [];
-            for (let i = 1; i < rows.length; i++) {
-                const c = rows[i];
-                if (!c || !String(c[0] || '').trim()) continue;
-                newWh.push({ name: String(c[0]).trim(), type: String(c[1] || 'РРЦ').trim(), stockM3: num(c[2]), maxM3: num(c[3]) || 2500, inM3: num(c[4]), outM3: num(c[5]), pickLines: num(c[6]), cutPcs: num(c[7]), otif: num(c[8]) || 100 });
-            }
-            if (newWh.length > 0) networkData = newWh;
-            renderNetworkDashboard();
-            e.target.value = '';
+        rawDailyMap = {
+            '01.12.2026': { 'РРЦ РОСТОВ-НА-ДОНУ': 80, 'РРЦ САМАРА': 65, 'РРЦ ЕКАТЕРИНБУРГ': 78, 'РРЦ НОВОСИБИРСК': 55, 'РРЦ КРАСНОДАР': 35, 'РРЦ ВЛАДИВОСТОК': 22 },
+            '02.12.2026': { 'РРЦ РОСТОВ-НА-ДОНУ': 21, 'РРЦ САМАРА': 18, 'РРЦ ЕКАТЕРИНБУРГ': 20, 'РРЦ НОВОСИБИРСК': 17, 'РРЦ КРАСНОДАР': 10, 'РРЦ ВЛАДИВОСТОК': 6 },
+            '03.12.2026': { 'РРЦ РОСТОВ-НА-ДОНУ': 22, 'РРЦ САМАРА': 22, 'РРЦ ЕКАТЕРИНБУРГ': 25, 'РРЦ НОВОСИБИРСК': 21, 'РРЦ КРАСНОДАР': 11, 'РРЦ ВЛАДИВОСТОК': 7 }
         };
-        reader.readAsArrayBuffer(file);
-    }
-
-    function exportFullReportCSV() {
-        const ru = (n) => String(Number(n.toFixed(2))).replace('.', ',');
-        const rows = [['Склад / Объект', 'Тип', 'Ср. остаток (м3)', 'Макс. ёмкость (м3)', 'Утилизация (%)', 'Приёмка (м3)', 'Отгрузка (м3)', 'Строк подбора', 'Вычерки (шт)', 'OTIF (%)', 'Индекс KPI (%)']];
-        networkData.forEach(w => {
-            const util = w.maxM3 > 0 ? Math.round((w.stockM3 / w.maxM3) * 100) : 0;
-            rows.push([w.name, w.type, ru(w.stockM3), ru(w.maxM3), util, ru(w.inM3), ru(w.outM3), Math.round(w.pickLines), w.cutPcs, ru(w.otif), ru(calcWarehouseIndex(w))]);
-        });
-        const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-        a.download = `Analitika_seti_skladov_m3.csv`;
-        a.click();
+        syncWarehouseSelectors();
+        saveLastSession();
+        renderNetworkDashboard();
     }
 
     function pullFrom1cReports() {
         let reports = [];
         try { reports = JSON.parse(localStorage.getItem('wh_portal_1c_reports_v1') || '[]'); } catch(e) {}
-        if (reports.length === 0) {
-            return alert('В базе портала нет загруженных отчётов 1С. Откройте на главной странице папку «📊 Выгрузки 1С» и загрузите файл.');
-        }
+        if (reports.length === 0) return alert('В базе портала нет отчётов 1С. Загрузите файл в папку «📊 Выгрузки 1С» на главной странице.');
         const activeRep = reports.find(r => r.isActive) || reports[0];
-        if (!activeRep.warehouses || activeRep.warehouses.length === 0) {
-            return alert('В выбранном отчёте 1С не найдены склады.');
-        }
+        if (!activeRep.warehouses || activeRep.warehouses.length === 0) return alert('В отчёте 1С не найдены склады.');
 
         const newWh = [];
-        const dailyTotals = {};
+        const newDaily = {};
 
         activeRep.warehouses.forEach(wh => {
             const s = wh.summary || {};
@@ -549,51 +666,48 @@
             const pickLines = s['Итого отгрузка строки подбора'] || 0;
 
             if (avgStockM3 === 0 && inM3 === 0 && outM3 === 0 && outPcs === 0) return;
-
             const otif = outPcs > 0 ? Math.max(85, Math.min(100, ((outPcs - cutPcs) / outPcs) * 100)) : 100.0;
-            const pass = warehousePassports.find(p => p.name.toUpperCase() === wh.name.toUpperCase());
-            const maxM3 = pass && pass.maxM3 > 0 ? pass.maxM3 : 2500;
 
-            newWh.push({
-                name: wh.name,
-                type: wh.name.toUpperCase().includes('РРЦ') ? 'РРЦ' : 'Филиал',
-                stockM3: avgStockM3,
-                maxM3,
-                inM3,
-                outM3,
-                pickLines,
-                cutPcs,
-                otif: Number(otif.toFixed(1))
-            });
+            newWh.push({ name: wh.name, stockM3: avgStockM3, inM3, outM3, pickLines, cutPcs, otif: Number(otif.toFixed(1)) });
 
             Object.entries(wh.daily || {}).forEach(([dateStr, dMetrics]) => {
-                const dayOut = dMetrics['Отгрузка объем м3'] || 0;
-                const dayIn = dMetrics['Приемка объем м3'] || 0;
-                if (!dailyTotals[dateStr]) dailyTotals[dateStr] = 0;
-                dailyTotals[dateStr] += (dayOut + dayIn);
+                const dayFlow = (dMetrics['Отгрузка объем м3'] || 0) + (dMetrics['Приемка объем м3'] || 0);
+                if (!newDaily[dateStr]) newDaily[dateStr] = {};
+                newDaily[dateStr][wh.name] = dayFlow;
             });
         });
 
         if (newWh.length === 0) return alert('В отчёте 1С нет активных складов с данными.');
         networkData = newWh;
+        rawDailyMap = newDaily;
+        activePeriodLabel = activeRep.period;
 
-        const sortedDays = Object.keys(dailyTotals).sort((a, b) => {
-            const [da, ma, ya] = a.split('.').map(Number);
-            const [db, mb, yb] = b.split('.').map(Number);
-            return new Date(ya, ma - 1, da) - new Date(yb, mb - 1, db);
-        });
-        if (sortedDays.length > 0) {
-            trendSeries = sortedDays.map(d => ({ month: d.slice(0, 5), val: Math.round(dailyTotals[d]) }));
-            const titleEl = document.getElementById('trendChartTitle');
-            if (titleEl) titleEl.textContent = `Динамика суточного грузооборота сети (м³) по дням (${activeRep.period})`;
-        }
-
+        syncWarehouseSelectors();
+        saveLastSession();
         switchKpiTab('net');
         renderNetworkDashboard();
-        alert(`Загружены данные из 1С (${activeRep.period}) по ${newWh.length} активным складам!`);
+        alert(`Данные из 1С (${activeRep.period}) загружены и сохранены в текущую сессию!`);
     }
 
-    loadDemoNetwork();
+    function exportFullReportCSV() {
+        const monthName = document.getElementById('globalMonthSelect').value;
+        const ru = (n) => String(Number(n.toFixed(2))).replace('.', ',');
+        const rows = [[`Склад (${monthName})`, 'Остаток (м3)', 'Ёмкость (м3)', 'Утилизация (%)', 'Приёмка (м3)', 'Отгрузка (м3)', 'План оборота (м3)', 'Вып. плана (%)', 'Прошл. год (м3)', 'YoY (%)', 'Штат План', 'Штат Факт', 'OTIF (%)', 'Индекс KPI (%)']];
+        networkData.forEach(rawW => {
+            const w = calcRowMetrics(rawW, monthName);
+            rows.push([w.name, ru(w.stockM3), w.maxM3, w.util, ru(w.inM3), ru(w.outM3), w.planTurn, ru(w.planPct), w.lyTurn, ru(w.yoyPct), w.planStaff, w.factStaff, ru(w.otif), ru(w.index)]);
+        });
+        const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+        a.download = `Effektivnost_skladov_${monthName}.csv`;
+        a.click();
+    }
+
+    // При старте загружаем последнюю сессию без сброса в демо-базу
+    if (!loadLastSession()) {
+        renderNetworkDashboard();
+    }
 </script>
 </body>
 </html>
