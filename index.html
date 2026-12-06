@@ -234,7 +234,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#64748b;">
                 <span id="folderProjectsInfo">Проекты в папке</span>
                 <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-weight:600;">
-                    <input type="checkbox" id="showHiddenProjectsChk" onchange="showFolderItems(activeFolderKey)"> Показывать скрытые
+                    <input type="checkbox" id="showHiddenProjectsChk" onchange="if(this.checked && sessionStorage.getItem('hidden_projs_unlocked')!=='1'){ askHiddenPassword('projs'); } else { showFolderItems(activeFolderKey); }"> Показывать скрытые
                 </label>
             </div>
             <div id="filesListContainer" class="file-list" style="max-height:320px; overflow-y:auto;"></div>
@@ -251,6 +251,7 @@
     const STORAGE_KEY = 'wh_portal_projects_v1';
     const HIDDEN_CARDS_KEY = 'wh_portal_hidden_cards_v1';
     const HIDDEN_PROJS_KEY = 'wh_portal_hidden_projs_v1';
+    const HIDDEN_PASS = '2222';
 
     document.getElementById('portalDate').textContent = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -304,9 +305,21 @@
         applyHiddenCards();
     }
 
+    let pendingRevealAction = null;
+
+    function askHiddenPassword(actionType) {
+        pendingRevealAction = actionType;
+        document.getElementById('modalTitle').textContent = '🔒 Доступ к скрытым разделам и папкам';
+        document.getElementById('folderErr').textContent = '';
+        document.getElementById('folderPassInput').value = '';
+        document.getElementById('passBlock').style.display = 'flex';
+        document.getElementById('filesBlock').style.display = 'none';
+        document.getElementById('folderModal').style.display = 'flex';
+        setTimeout(() => document.getElementById('folderPassInput').focus(), 50);
+    }
+
     function restoreAllCards() {
-        localStorage.removeItem(HIDDEN_CARDS_KEY);
-        applyHiddenCards();
+        askHiddenPassword('cards');
     }
 
     function toggleHideProject(projId) {
@@ -351,8 +364,33 @@
     }
 
     function unlockFolder() {
+        const entered = document.getElementById('folderPassInput').value;
+        if (pendingRevealAction === 'cards') {
+            if (entered === HIDDEN_PASS) {
+                pendingRevealAction = null;
+                closeModal();
+                localStorage.removeItem(HIDDEN_CARDS_KEY);
+                applyHiddenCards();
+            } else {
+                document.getElementById('folderErr').textContent = 'Неверный пароль для показа скрытых разделов';
+            }
+            return;
+        }
+        if (pendingRevealAction === 'projs') {
+            if (entered === HIDDEN_PASS) {
+                pendingRevealAction = null;
+                sessionStorage.setItem('hidden_projs_unlocked', '1');
+                showFolderItems(activeFolderKey);
+            } else {
+                document.getElementById('folderErr').textContent = 'Неверный пароль';
+                const chk = document.getElementById('showHiddenProjectsChk');
+                if (chk) chk.checked = false;
+            }
+            return;
+        }
+
         const meta = FOLDERS_META[activeFolderKey];
-        if (document.getElementById('folderPassInput').value === meta.password) {
+        if (entered === meta.password) {
             sessionStorage.setItem('folder_ok_' + activeFolderKey, '1');
             updateFolderCounters();
             showFolderItems(activeFolderKey);
