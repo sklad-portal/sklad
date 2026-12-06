@@ -71,7 +71,11 @@
         <a href="index.html" class="back-btn">← Портал</a>
         <h1>👷 Калькулятор штата, техники и площади (РРЦ / Филиалы)</h1>
     </div>
-    <button class="btn btn-green" onclick="exportResourcesCSV()">⬇ Выгрузить расчёт в Excel (CSV)</button>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <select id="sel1cWarehouse" style="width:190px; padding:7px 8px; border-radius:7px; font-weight:700;"></select>
+        <button class="btn" style="background:#7c3aed;" onclick="apply1cToResources()">📥 Забрать из 1С</button>
+        <button class="btn btn-green" onclick="exportResourcesCSV()">⬇ Выгрузить расчёт в Excel (CSV)</button>
+    </div>
 </div>
 
 <div class="wrap">
@@ -330,6 +334,60 @@
         el.addEventListener('input', calcResources);
         el.addEventListener('change', calcResources);
     });
+        function init1cSelectorRes() {
+        const sel = document.getElementById('sel1cWarehouse');
+        if (!sel) return;
+        let reports = [];
+        try { reports = JSON.parse(localStorage.getItem('wh_portal_1c_reports_v1') || '[]'); } catch(e) {}
+        const activeRep = reports.find(r => r.isActive) || reports[0];
+        if (!activeRep || !activeRep.warehouses || activeRep.warehouses.length === 0) {
+            sel.innerHTML = `<option value="">Нет отчёта 1С в базе</option>`;
+            return;
+        }
+        sel.innerHTML = activeRep.warehouses.map((w, idx) => `<option value="${idx}">${w.name}</option>`).join('');
+    }
+
+    function apply1cToResources() {
+        let reports = [];
+        try { reports = JSON.parse(localStorage.getItem('wh_portal_1c_reports_v1') || '[]'); } catch(e) {}
+        const activeRep = reports.find(r => r.isActive) || reports[0];
+        if (!activeRep || !activeRep.warehouses || activeRep.warehouses.length === 0) {
+            return alert('В базе портала нет загруженных отчётов 1С. Загрузите файл в папку «📊 Выгрузки 1С» на главной странице.');
+        }
+        const idx = parseInt(document.getElementById('sel1cWarehouse').value) || 0;
+        const wh = activeRep.warehouses[idx];
+        if (!wh) return;
+
+        const s = wh.summary || {};
+        const daysCount = Math.max(1, Object.keys(wh.daily || {}).length || 22);
+
+        const avgStockM3 = s['Средний остаток м3'] || 0;
+        const inM3 = s['Итого приемка объем м3'] || 0;
+        const outM3 = s['Итого отгрузка объем м3.'] || s['Итого отгрузка объем м3'] || 0;
+        const totalPickLines = s['Итого отгрузка строки подбора'] || 0;
+
+        // Переводим м³ в условные EUR-паллеты (1.5 м³ = 1 паллета) и делим на кол-во рабочих дней из отчёта
+        const stockPal = Math.round(avgStockM3 / 1.5);
+        const dailyInPal = Math.max(1, Math.round((inM3 / 1.5) / daysCount));
+        const dailyOutPal = Math.max(1, Math.round((outM3 / 1.5) / daysCount));
+        const dailyPicks = Math.max(10, Math.round(totalPickLines / daysCount));
+
+        if (!wh.name.toUpperCase().includes('РРЦ') && objMode !== 'branch') {
+            setObjMode('branch');
+        } else if (wh.name.toUpperCase().includes('РРЦ') && objMode !== 'rrc') {
+            setObjMode('rrc');
+        }
+
+        document.getElementById('inPallets').value = dailyInPal;
+        document.getElementById('outPallets').value = dailyOutPal;
+        document.getElementById('pickLines').value = dailyPicks;
+        document.getElementById('stockPallets').value = stockPal;
+
+        calcResources();
+        alert(`Данные из 1С по «${wh.name}» подставлены (расчёт на ${daysCount} дн. из отчёта)!`);
+    }
+
+    init1cSelectorRes();
     calcResources();
 </script>
 </body>
