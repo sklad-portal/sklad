@@ -89,8 +89,9 @@
 <div class="wrap">
     <div class="toolbar">
         <div class="tabs">
-            <button class="tab-btn active" id="tabNetBtn" onclick="switchKpiTab('net')">🌐 Сеть складов и тренды за 6 мес.</button>
+            <button class="tab-btn active" id="tabNetBtn" onclick="switchKpiTab('net')">🌐 Сеть складов и тренды</button>
             <button class="tab-btn" id="tabObjBtn" onclick="switchKpiTab('obj')">🏭 Детальный расчёт одного объекта</button>
+            <button class="tab-btn" id="tabPassBtn" onclick="switchKpiTab('pass')">⚙️ Паспорт и мощности складов</button>
         </div>
         <div style="display:flex; gap:8px; align-items:center; font-size:12px; font-weight:700; color:var(--muted);">
             <span>Фильтр типа:
@@ -192,6 +193,37 @@
         </div>
     </div>
 </div>
+        <!-- ==================== ВКЛАДКА 3: ПАСПОРТ И МОЩНОСТИ СКЛАДОВ ==================== -->
+    <div id="viewPassport" style="display:none; flex-direction:column; gap:16px;">
+        <div class="toolbar">
+            <div style="font-size:12px; color:#475569; font-weight:600;">
+                Укажите реальную вместимость (м³), площадь и штат по каждому РРЦ — данные сохраняются автоматически и используются при импорте из 1С.
+            </div>
+            <div style="display:flex; gap:8px;">
+                <button class="btn btn-outline" onclick="addPassportRow()">+ Добавить склад</button>
+                <button class="btn btn-green" onclick="savePassportData()">💾 Сохранить и пересчитать сеть</button>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-title"><span>Справочник мощностей объектов сети</span><span>Сохраняется в браузере</span></div>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Название склада (как в 1С)</th>
+                            <th>Тип</th>
+                            <th>Макс. вместимость (м³)</th>
+                            <th>Площадь склада (м²)</th>
+                            <th>Доковых ворот (шт)</th>
+                            <th>Штат в смену (чел)</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="passportTbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 <script>
     let networkData = [];
     let trendSeries = [];
@@ -231,6 +263,76 @@
             { month: 'Ноябрь', cost: 166 }, { month: 'Декабрь', cost: 158 }
         ];
         renderNetworkDashboard();
+    }
+    const PASSPORT_KEY = 'wh_portal_passports_v1';
+
+    function getPassports() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(PASSPORT_KEY) || 'null');
+            if (saved && Array.isArray(saved) && saved.length > 0) return saved;
+        } catch(e) {}
+        return [
+            { name: 'РРЦ РОСТОВ-НА-ДОНУ', type: 'РРЦ', maxM3: 3200, area: 2800, gates: 6, staff: 18 },
+            { name: 'РРЦ САМАРА', type: 'РРЦ', maxM3: 2400, area: 2100, gates: 5, staff: 15 },
+            { name: 'РРЦ ЕКАТЕРИНБУРГ', type: 'РРЦ', maxM3: 2500, area: 2200, gates: 5, staff: 16 },
+            { name: 'РРЦ НОВОСИБИРСК', type: 'РРЦ', maxM3: 2200, area: 1900, gates: 4, staff: 14 },
+            { name: 'РРЦ КРАСНОДАР', type: 'РРЦ', maxM3: 1500, area: 1300, gates: 4, staff: 10 },
+            { name: 'РРЦ ВЛАДИВОСТОК', type: 'РРЦ', maxM3: 1000, area: 900, gates: 3, staff: 8 }
+        ];
+    }
+
+    let warehousePassports = getPassports();
+
+    function renderPassportTable() {
+        const tbody = document.getElementById('passportTbody');
+        if (!tbody) return;
+        tbody.innerHTML = warehousePassports.map((p, idx) => `
+            <tr>
+                <td><input type="text" value="${p.name}" style="width:210px;" onchange="warehousePassports[${idx}].name=this.value.trim()"></td>
+                <td>
+                    <select onchange="warehousePassports[${idx}].type=this.value">
+                        <option value="РРЦ" ${p.type==='РРЦ'?'selected':''}>РРЦ</option>
+                        <option value="Филиал" ${p.type==='Филиал'?'selected':''}>Филиал</option>
+                    </select>
+                </td>
+                <td><input type="number" class="fact-inp" style="width:100px;" value="${p.maxM3}" min="10" step="50" onchange="warehousePassports[${idx}].maxM3=parseFloat(this.value)||1000"></td>
+                <td><input type="number" style="width:95px;" value="${p.area}" min="10" step="50" onchange="warehousePassports[${idx}].area=parseFloat(this.value)||1000"></td>
+                <td><input type="number" style="width:75px;" value="${p.gates}" min="1" max="50" onchange="warehousePassports[${idx}].gates=parseInt(this.value)||2"></td>
+                <td><input type="number" style="width:80px;" value="${p.staff}" min="1" max="500" onchange="warehousePassports[${idx}].staff=parseInt(this.value)||5"></td>
+                <td><button onclick="warehousePassports.splice(${idx},1); renderPassportTable();" style="background:#fee2e2; color:#dc2626; border:none; border-radius:4px; padding:4px 8px; cursor:pointer; font-weight:800;">✕</button></td>
+            </tr>
+        `).join('');
+    }
+
+    function addPassportRow() {
+        warehousePassports.push({ name: 'НОВЫЙ СКЛАД', type: 'РРЦ', maxM3: 2000, area: 1800, gates: 4, staff: 12 });
+        renderPassportTable();
+    }
+
+    function savePassportData() {
+        localStorage.setItem(PASSPORT_KEY, JSON.stringify(warehousePassports));
+        // Обновляем утилизацию для уже загруженных складов
+        networkData.forEach(w => {
+            const pass = warehousePassports.find(p => p.name.toUpperCase() === w.name.toUpperCase());
+            if (pass && pass.maxM3 > 0) {
+                w.util = Math.min(100, Math.round((w.stockM3 / pass.maxM3) * 100));
+                w.maxM3 = pass.maxM3;
+            }
+        });
+        switchKpiTab('net');
+        renderNetworkDashboard();
+        alert('Паспортные данные складов сохранены и применены в расчёте!');
+    }
+
+    function switchKpiTab(tab) {
+        document.getElementById('tabNetBtn').classList.toggle('active', tab === 'net');
+        document.getElementById('tabObjBtn').classList.toggle('active', tab === 'obj');
+        document.getElementById('tabPassBtn').classList.toggle('active', tab === 'pass');
+        document.getElementById('viewNetwork').style.display = tab === 'net' ? 'flex' : 'none';
+        document.getElementById('viewObject').style.display = tab === 'obj' ? 'flex' : 'none';
+        document.getElementById('viewPassport').style.display = tab === 'pass' ? 'flex' : 'none';
+        if (tab === 'obj') { renderObjectTable(); recalcObjectKPI(); }
+        if (tab === 'pass') { renderPassportTable(); }
     }
 
     function switchKpiTab(tab) {
