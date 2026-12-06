@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Портал складской логистики и проектирования</title>
-    <script src="https://cloudflare.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
         :root {
             --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b;
@@ -254,6 +254,7 @@
                 <input type="file" id="importFolderInput" accept=".json" style="display:none;" onchange="importFolderBackup(event)">
             </div>
         </div>
+    </div>
     </div>
     <div class="modal-bg" id="reports1cModal" onclick="if(event.target===this) close1cModal()">
     <div class="modal-box" style="max-width:620px;">
