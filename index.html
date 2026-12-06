@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Портал складской логистики и проектирования</title>
+    <script src="https://cloudflare.com"></script>
     <style>
         :root {
             --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b;
@@ -124,7 +125,7 @@
     </div>
 
     <section id="secFolders">
-        <div class="sec-title"><span class="dot"></span> ПАПКИ ( <span id="cntFolders">2</span> )</div>
+        <div class="sec-title"><span class="dot"></span> ПАПКИ ( <span id="cntFolders">3</span> )</div>
         <div class="grid-folders">
             <div class="card folder-card" id="pcard_rrc" onclick="openFolder('rrc')">
                 <button class="hide-item-btn" onclick="event.stopPropagation(); hidePortalCard('pcard_rrc')" title="Скрыть папку">🙈 Скрыть</button>
@@ -142,6 +143,14 @@
                     <div class="card-title">Филиалы</div>
                     <div class="card-sub" id="sub_branches">состав скрыт</div>
                     <div class="badge-lock">🔒 по паролю</div>
+                </div>
+            </div>
+                        <div class="card folder-card" id="pcard_reports1c" onclick="openReports1cModal()">
+                <button class="hide-item-btn" onclick="event.stopPropagation(); hidePortalCard('pcard_reports1c')" title="Скрыть папку">🙈 Скрыть</button>
+                <div class="icon-box" style="background:#eff6ff; border-color:#bfdbfe;">📊</div>
+                <div class="card-info">
+                    <div class="card-title">Выгрузки 1С (Сеть РРЦ)</div>
+                    <div class="card-sub" id="sub_reports1c">Загруженных отчётов: 0</div>
                 </div>
             </div>
         </div>
@@ -245,6 +254,21 @@
                 <input type="file" id="importFolderInput" accept=".json" style="display:none;" onchange="importFolderBackup(event)">
             </div>
         </div>
+    </div>
+    <div class="modal-bg" id="reports1cModal" onclick="if(event.target===this) close1cModal()">
+    <div class="modal-box" style="max-width:620px;">
+        <div class="modal-head">
+            <h3>📊 База выгрузок 1С (Отчёты по складам РРЦ)</h3>
+            <button class="close-btn" onclick="close1cModal()">✕</button>
+        </div>
+        <div style="font-size:12px; color:#64748b; line-height:1.45;">
+            Загрузите файл <b>«Отчет по складам за период»</b> из 1С (<code>.xlsx</code> или <code>.csv</code>). Данные автоматически очистятся и станут доступны по кнопке <b>«📥 Забрать из 1С»</b> во всех отчётах портала.
+        </div>
+        <div style="display:flex; gap:8px;">
+            <button class="btn-primary" style="flex:1;" onclick="document.getElementById('upload1cInput').click()">📂 Загрузить отчёт 1С (.xlsx / .csv)</button>
+            <input type="file" id="upload1cInput" accept=".xlsx,.xls,.csv,.txt" style="display:none;" onchange="handle1cReportUpload(event)">
+        </div>
+        <div id="reports1cListContainer" class="file-list" style="max-height:300px; overflow-y:auto;"></div>
     </div>
 </div>
 <script>
@@ -484,6 +508,182 @@
     function closeModal() { document.getElementById('folderModal').style.display = 'none'; }
     applyHiddenCards();
     updateFolderCounters();
+        const REPORTS_1C_KEY = 'wh_portal_1c_reports_v1';
+
+    function getSaved1cReports() {
+        try { return JSON.parse(localStorage.getItem(REPORTS_1C_KEY) || '[]'); } catch(e) { return []; }
+    }
+
+    function update1cFolderCounter() {
+        const list = getSaved1cReports();
+        const sub = document.getElementById('sub_reports1c');
+        if (!sub) return;
+        if (list.length === 0) {
+            sub.textContent = 'Папка пуста (загрузите выгрузку из 1С)';
+        } else {
+            const active = list.find(r => r.isActive) || list[0];
+            sub.textContent = `Отчётов: ${list.length} • Активен: ${active.period}`;
+        }
+    }
+
+    function openReports1cModal() {
+        render1cReportsList();
+        document.getElementById('reports1cModal').style.display = 'flex';
+    }
+
+    function close1cModal() {
+        document.getElementById('reports1cModal').style.display = 'none';
+    }
+
+    function clean1cWarehouseName(raw) {
+        return String(raw || '')
+            .replace(/\r?\n/g, ' ')
+            .replace(/\s+/g, ' ')
+            .replace(/НОВОС\s+ИБИРСК/gi, 'НОВОСИБИРСК')
+            .replace(/ЕКАТЕ\s*РИНБУРГ/gi, 'ЕКАТЕРИНБУРГ')
+            .replace(/САМА\s+РА/gi, 'САМАРА')
+            .replace(/ВЛАДИ\s+ВОСТОК/gi, 'ВЛАДИВОСТОК')
+            .replace(/КРАСНО\s+ДАР/gi, 'КРАСНОДАР')
+            .replace(/РОСТОВ-\s+НА-ДОНУ/gi, 'РОСТОВ-НА-ДОНУ')
+            .trim();
+    }
+
+    function parseNum1c(val) {
+        if (typeof val === 'number') return val;
+        const cleaned = String(val || '0').replace(/\s+/g, '').replace(',', '.');
+        const n = parseFloat(cleaned);
+        return isNaN(n) ? 0 : n;
+    }
+
+    function handle1cReportUpload(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            try {
+                const buf = new Uint8Array(evt.target.result);
+                let rows = [];
+                if (typeof XLSX !== 'undefined' && ((buf[0] === 0x50 && buf[1] === 0x4B) || /\.xlsx?$/i.test(file.name))) {
+                    const wb = XLSX.read(buf, { type: 'array' });
+                    rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+                } else {
+                    let text = new TextDecoder('utf-8').decode(buf);
+                    if (text.includes('\uFFFD')) text = new TextDecoder('windows-1251').decode(buf);
+                    const sep = (text.split('\n')[2] || text).includes(';') ? ';' : ',';
+                    // Разбор многострочных кавычек CSV
+                    let curRow = [], curCell = '', inQ = false;
+                    for (let i = 0; i < text.length; i++) {
+                        const ch = text[i];
+                        if (ch === '"') { inQ = !inQ; }
+                        else if (ch === sep && !inQ) { curRow.push(curCell.trim()); curCell = ''; }
+                        else if ((ch === '\n' || ch === '\r') && !inQ) {
+                            if (curCell !== '' || curRow.length > 0) { curRow.push(curCell.trim()); rows.push(curRow); curRow = []; curCell = ''; }
+                        } else { curCell += ch; }
+                    }
+                    if (curCell !== '' || curRow.length > 0) { curRow.push(curCell.trim()); rows.push(curRow); }
+                }
+
+                // Ищем строку заголовка с ___Дата___ и названиями РРЦ
+                let headerIdx = -1;
+                for (let i = 0; i < Math.min(15, rows.length); i++) {
+                    const rowStr = rows[i].join(' ').toLowerCase();
+                    if (rowStr.includes('дата') && rowStr.includes('наименование')) { headerIdx = i; break; }
+                }
+                if (headerIdx < 0) return alert('Не распознана шапка отчёта 1С (нужны колонки Дата и Наименование операции).');
+
+                const periodTitle = String(rows[0]?.[0] || file.name).replace(/^Отчет по складам\s*/i, '').trim() || file.name;
+                const warehouses = [];
+                for (let c = 2; c < rows[headerIdx].length; c++) {
+                    const wName = clean1cWarehouseName(rows[headerIdx][c]);
+                    if (wName) warehouses.push({ col: c, name: wName, summary: {}, daily: {} });
+                }
+
+                let currentBlock = 'summary';
+                for (let r = headerIdx + 1; r < rows.length; r++) {
+                    const row = rows[r];
+                    if (!row || row.length < 3) continue;
+                    const dateCell = String(row[0] || '').trim();
+                    const metricName = String(row[1] || '').replace(/:$/, '').trim();
+                    if (!metricName) continue;
+
+                    if (dateCell) {
+                        currentBlock = /^\d{2}\.\d{2}\.\d{4}$/.test(dateCell) ? dateCell : 'summary';
+                    }
+
+                    warehouses.forEach(wh => {
+                        const val = parseNum1c(row[wh.col]);
+                        if (currentBlock === 'summary') {
+                            wh.summary[metricName] = val;
+                        } else {
+                            if (!wh.daily[currentBlock]) wh.daily[currentBlock] = {};
+                            wh.daily[currentBlock][metricName] = val;
+                        }
+                    });
+                }
+
+                const list = getSaved1cReports().map(item => ({ ...item, isActive: false }));
+                const newRep = {
+                    id: 'rep1c_' + Date.now(),
+                    fileName: file.name,
+                    period: periodTitle,
+                    uploadedAt: new Date().toLocaleDateString('ru-RU'),
+                    isActive: true,
+                    warehouses
+                };
+                list.unshift(newRep);
+                localStorage.setItem(REPORTS_1C_KEY, JSON.stringify(list));
+                update1cFolderCounter();
+                render1cReportsList();
+                alert(`Отчёт 1С успешно загружен! Распознано складов: ${warehouses.length}`);
+            } catch (err) {
+                alert('Ошибка при разборе файла 1С. Проверьте формат выгрузки.');
+            }
+            e.target.value = '';
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function setActive1cReport(id) {
+        const list = getSaved1cReports().map(r => ({ ...r, isActive: r.id === id }));
+        localStorage.setItem(REPORTS_1C_KEY, JSON.stringify(list));
+        update1cFolderCounter();
+        render1cReportsList();
+    }
+
+    function delete1cReport(id) {
+        if (!confirm('Удалить этот отчёт 1С из базы?')) return;
+        let list = getSaved1cReports().filter(r => r.id !== id);
+        if (list.length > 0 && !list.some(r => r.isActive)) list[0].isActive = true;
+        localStorage.setItem(REPORTS_1C_KEY, JSON.stringify(list));
+        update1cFolderCounter();
+        render1cReportsList();
+    }
+
+    function render1cReportsList() {
+        const list = getSaved1cReports();
+        const box = document.getElementById('reports1cListContainer');
+        if (!box) return;
+        if (list.length === 0) {
+            box.innerHTML = `<div style="text-align:center; padding:20px; color:#64748b; font-size:13px; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1;">База пуста. Нажмите кнопку выше и загрузите отчёт из 1С.</div>`;
+            return;
+        }
+        box.innerHTML = list.map(rep => `
+            <div class="file-row" style="${rep.isActive ? 'border-color:#2563eb; background:#eff6ff;' : ''}">
+                <div style="flex:1; display:flex; flex-direction:column; gap:2px;">
+                    <span>${rep.isActive ? '✅' : '📊'} <b>${rep.period}</b> <span style="font-size:11px; color:#64748b;">(${rep.fileName})</span></span>
+                    <span style="font-size:11px; color:#475569;">Складов: <b>${rep.warehouses.length}</b> (${rep.warehouses.map(w => w.name).slice(0, 3).join(', ')}...) • загр. ${rep.uploadedAt}</span>
+                </div>
+                ${rep.isActive
+                    ? `<span style="font-size:11px; font-weight:800; color:#15803d; background:#dcfce7; padding:4px 8px; border-radius:5px;">Активен</span>`
+                    : `<button onclick="setActive1cReport('${rep.id}')" style="background:#fff; color:#2563eb; border:1px solid #93c5fd; border-radius:5px; padding:4px 8px; cursor:pointer; font-size:11px; font-weight:700;">Выбрать</button>`
+                }
+                <button onclick="delete1cReport('${rep.id}')" title="Удалить отчёт" style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca; border-radius:5px; padding:4px 7px; cursor:pointer; font-size:11px; font-weight:700;">✕</button>
+            </div>
+        `).join('');
+    }
+
+    update1cFolderCounter();
+
 </script>
 </body>
 </html>
