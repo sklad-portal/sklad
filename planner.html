@@ -249,6 +249,162 @@
             </div>
             <button class="btn btn-red" id="btnToggleRacks" onclick="toggleAllRacks()">Очистить стеллажи</button>
         </div>
+        <!-- ВКЛАДКА 3: КОЛОННЫ, ВНУТРЕННИЕ ЗДАНИЯ И ЗОНЫ -->
+        <div class="side-pane" id="stPane_zone">
+            <div class="sub-label">Несущие колонны (0.6×0.6 или 0.3×0.6 м)</div>
+            <div class="g3" style="grid-template-columns: 1.3fr 0.85fr 0.85fr;">
+                <div class="inp">
+                    <label>Сечение</label>
+                    <select id="colSizePreset">
+                        <option value="0.6x0.6" selected>0.6 × 0.6 м</option>
+                        <option value="0.3x0.6">0.3 × 0.6 м</option>
+                        <option value="0.6x0.3">0.6 × 0.3 м</option>
+                    </select>
+                </div>
+                <div class="inp"><label>Шаг X (м)</label><input type="number" id="colStepX" value="12" min="3" max="48" step="1"></div>
+                <div class="inp"><label>Шаг Y (м)</label><input type="number" id="colStepY" value="12" min="3" max="48" step="1"></div>
+            </div>
+            <div class="g3">
+                <button class="btn btn-green" onclick="generatePillarGrid()">Сетка</button>
+                <button class="btn" onclick="addPillar()">+ Колонна</button>
+                <button class="btn btn-outline" onclick="clearPillars()">Сброс (<span id="pillarCount">0</span>)</button>
+            </div>
+            <div class="rooms-list" id="pillarsList"></div>
+
+            <hr class="sub-divider">
+            <div class="sub-label">Зоны и здания внутри склада (тяните за угол в 2D)</div>
+            <div class="g4">
+                <input type="text" id="roomName" value="Напольное" placeholder="Имя" style="grid-column: span 2;">
+                <input type="number" id="roomW" value="8" min="1" step="0.5" title="Длина (м)">
+                <input type="number" id="roomH" value="10" min="1" step="0.5" title="Ширина (м)">
+            </div>
+            <div class="g3" style="grid-template-columns: 1.4fr 0.8fr 0.8fr;">
+                <div class="inp">
+                    <label>Тип объекта</label>
+                    <select id="roomStorageType">
+                        <option value="none">🚫 Зона без хранения</option>
+                        <option value="building">🏢 Здание / АБК</option>
+                        <option value="floor" selected>📦 Напольное хран.</option>
+                    </select>
+                </div>
+                <div class="inp"><label>Высота (м)</label><input type="number" id="roomHeightZ" value="3.5" min="0" max="20" step="0.5"></div>
+                <div class="inp"><label>AST зоны</label><input type="number" id="roomAst" value="2.8" min="1.2" max="6.0" step="0.1"></div>
+            </div>
+            <div class="g3" style="grid-template-columns: 38px 1fr 1fr;">
+                <input type="color" id="roomColor" value="#fde047" style="height: 26px; padding: 1px; border: 1px solid var(--border-light); border-radius: 5px; cursor: pointer;">
+                <button class="btn" onclick="addRoom()">+ Добавить</button>
+                <button class="btn btn-red" onclick="clearAllRooms()">Очистить все</button>
+            </div>
+            <div class="rooms-list" id="roomsList"></div>
+        </div>
+
+        <!-- ВКЛАДКА 4: ВИЗУАЛИЗАЦИЯ, ЛИНЕЙКА И СМЕТА -->
+        <div class="side-pane" id="stPane_view">
+            <div class="g2">
+                <div class="inp">
+                    <label>Разметка пола</label>
+                    <select id="gridStep">
+                        <option value="0">Без сетки</option>
+                        <option value="1" selected>Шаг 1 × 1 м</option>
+                        <option value="3">Шаг 3 × 3 м</option>
+                        <option value="6">Шаг 6 × 6 м</option>
+                    </select>
+                </div>
+                <div class="inp">
+                    <label>Заполняемость 3D</label>
+                    <select id="fillRate">
+                        <option value="0">0% (пустые)</option>
+                        <option value="30">30%</option>
+                        <option value="50">50%</option>
+                        <option value="80" selected>80%</option>
+                        <option value="100">100% (полные)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="g2">
+                <label class="chk-row"><input type="checkbox" id="showRowBadges" checked> Таблички рядов (2 стор.)</label>
+                <label class="chk-row"><input type="checkbox" id="showLabels" checked> Номера секций</label>
+            </div>
+            <div class="g2">
+                <label class="chk-row"><input type="checkbox" id="showWalls3d" checked> Стены в 3D</label>
+                <label class="chk-row" style="color: var(--primary); font-weight: 600;">
+                    <input type="checkbox" id="showRowGaps" checked> Авто-размеры (2D/3D)
+                </label>
+            </div>
+            <div class="g3" style="grid-template-columns: 1fr 1fr 0.8fr;">
+                <button class="btn btn-outline" id="btnZoom2d" onclick="resetZoom2D()">🔍 Зум: 100%</button>
+                <button class="btn btn-outline" id="btnRuler" onclick="toggleRulerMode()">📏 Линейка: ВЫКЛ</button>
+                <button class="btn btn-outline" onclick="clearRulers()">Стереть (<span id="rulerCount">0</span>)</button>
+            </div>
+
+            <hr class="sub-divider">
+            <div class="sub-label">Калькулятор бюджета (руб.)</div>
+            <div class="g2">
+                <div class="inp"><label>Цена рамы (₽)</label><input type="number" id="priceFrame" value="8500" min="0" step="100"></div>
+                <div class="inp"><label>Цена балки (₽)</label><input type="number" id="priceBeam" value="2200" min="0" step="100"></div>
+            </div>
+            <div class="g2">
+                <div class="inp">
+                    <label>Расчёт монтажа</label>
+                    <select id="installMode">
+                        <option value="pct" selected>В процентах (%)</option>
+                        <option value="fixed">Фикс. сумма (₽)</option>
+                    </select>
+                </div>
+                <div class="inp">
+                    <label id="installLabel">Монтаж (%)</label>
+                    <input type="number" id="installVal" value="15" min="0" step="1">
+                </div>
+            </div>
+        </div>
+    </div>
+        <!-- КОМПАКТНЫЙ ПОДВАЛ В 2 КОЛОНКИ -->
+    <div class="sidebar-footer">
+        <div class="stats-box">
+            <div class="stats-grid">
+                <div class="s-cell"><span>Ряды / Секции:</span><strong id="statRowsBays">0 / 0</strong></div>
+                <div class="s-cell"><span>Рамы / Балки:</span><strong id="statFramesBeams">0 / 0</strong></div>
+                <div class="s-cell"><span>Стеллажи:</span><strong id="statRackPallets" style="color:#1d4ed8;">0 пал</strong></div>
+                <div class="s-cell"><span>Напольное:</span><strong id="statFloorPallets" style="color:#b45309;">0 пал</strong></div>
+                <div class="s-cell"><span>Объём (м³):</span><strong id="statVolumeM3">0 м³</strong></div>
+                <div class="s-cell"><span>Бюджет:</span><strong id="statBudget" style="color:#15803d;">0 ₽</strong></div>
+                <div class="s-cell"><span>Плотн. чист.:</span><strong id="statEfficiency">0% / 0</strong></div>
+                <div class="s-cell"><span>Плотн. +Ast:</span><strong id="statEfficiencyAst">0% / 0</strong></div>
+            </div>
+            <div class="s-row main"><span>Общая вместимость:</span><span id="statPallets">0 паллет</span></div>
+        </div>
+        <div style="display:grid; grid-template-columns: 1.1fr 1.4fr; gap:5px;">
+            <select id="portalCategory" style="font-weight:700; background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;">
+                <option value="rrc">📁 РРЦ / ДРЦ</option>
+                <option value="branches">🏭 Филиал</option>
+            </select>
+            <button class="btn" style="background:#7c3aed;" onclick="saveToPortalFolder()">💾 В папку портала</button>
+        </div>
+        <div class="g3">
+            <button class="btn" onclick="exportJSON()">Сохр. JSON</button>
+            <button class="btn btn-outline" onclick="document.getElementById('jsonFileInput').click()">Загр. JSON</button>
+            <button class="btn btn-dark" onclick="exportPNG()">Скачать PNG</button>
+            <input type="file" id="jsonFileInput" accept=".json,application/json" style="display: none;" onchange="importJSON(event)">
+        </div>
+        <div class="g2">
+            <button class="btn btn-red" onclick="exportPDF()">Сохранить в PDF</button>
+            <button class="btn btn-green" onclick="exportCSV()">Экспорт в CSV</button>
+        </div>
+    </div>
+</aside>
+
+<!-- ПРАВАЯ РАБОЧАЯ ОБЛАСТЬ -->
+<div class="workspace" id="workspace">
+    <canvas id="canvas2d"></canvas>
+    <div id="view3dContainer"></div>
+    <div class="overlay-msg" id="hintMsg">2D: Колесо — зум | СКМ — сдвиг | ЛКМ — двигать ряды, ворота, зоны | Ctrl+Z — отмена</div>
+    <div id="secInspector" style="display:none; position:absolute; top:52px; left:16px; width:300px; background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:14px 16px; box-shadow:0 12px 32px rgba(15,23,42,0.18); z-index:40; flex-direction:column; gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+            <strong id="secInspTitle" style="font-size:13px; color:#0f172a;">Настройка секции</strong>
+            <button onclick="closeSecInspector()" style="background:none; border:none; font-size:16px; cursor:pointer; color:#64748b;">✕</button>
+        </div>
+        <div class="g2">
+            <div class="inp"><label>Ярусов в секции</label><input type="number" id="ovLevels" min="1" max="15" step="1"></div>
             <div class="inp"><label>Высота яруса (м)</label><input type="number" id="ovLevelH" min="0.4" max="4.0" step="0.05"></div>
         </div>
         <div class="g2">
@@ -1193,6 +1349,174 @@
         link.click();
     }
 
+    const c2d = document.getElementById('canvas2d');
+    let dragMode = null, dragItem = null, dragOffset = { x: 0, y: 0 }, mouseDownPos = null, didMove = false;
+
+    c2d.addEventListener('wheel', e => {
+        if (!lastState || currentView !== '2d') return;
+        e.preventDefault();
+        const rect = c2d.getBoundingClientRect();
+        const cx = e.clientX - rect.left;
+        const cy = e.clientY - rect.top;
+        const worldX = (cx - view2d.ox) / view2d.scale;
+        const worldY = (cy - view2d.oy) / view2d.scale;
+        const factor = e.deltaY > 0 ? 0.88 : 1.14;
+        const newZoom = Math.max(0.5, Math.min(8.0, cam2d.zoom * factor));
+        const newScale = view2d.baseScale * newZoom;
+        cam2d.panX = cx - view2d.pad - worldX * newScale;
+        cam2d.panY = cy - view2d.pad - worldY * newScale;
+        cam2d.zoom = newZoom;
+        draw2D();
+    }, { passive: false });
+
+    c2d.addEventListener('dblclick', e => {
+        if (currentView !== '2d' || rulerMode || !lastState) return;
+        const rect = c2d.getBoundingClientRect();
+        const mx = (e.clientX - rect.left - view2d.ox) / view2d.scale;
+        const my = (e.clientY - rect.top - view2d.oy) / view2d.scale;
+        for (const r of lastState.active.racks) {
+            if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) { openSecInspector(r); return; }
+        }
+        resetZoom2D();
+    });
+
+    function getSnapped2DCoords(e) {
+        const rect = c2d.getBoundingClientRect();
+        let mx = (e.clientX - rect.left - view2d.ox) / view2d.scale;
+        let my = (e.clientY - rect.top - view2d.oy) / view2d.scale;
+        mx = Math.max(0, Math.min(lastState.whLength, Number((Math.round(mx * 10) / 10).toFixed(1))));
+        my = Math.max(0, Math.min(lastState.whWidth, Number((Math.round(my * 10) / 10).toFixed(1))));
+        if (rulerStart && e.shiftKey) {
+            if (Math.abs(mx - rulerStart.x) >= Math.abs(my - rulerStart.y)) my = rulerStart.y;
+            else mx = rulerStart.x;
+        }
+        return { x: mx, y: my };
+    }
+
+    function distToSegment(px, py, x1, y1, x2, y2) {
+        const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+        if (l2 === 0) return Math.hypot(px - x1, py - y1);
+        let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+        t = Math.max(0, Math.min(1, t));
+        return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+    }
+
+    c2d.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        if (!lastState) return;
+        const rect = c2d.getBoundingClientRect();
+        const mx = (e.clientX - rect.left - view2d.ox) / view2d.scale;
+        const my = (e.clientY - rect.top - view2d.oy) / view2d.scale;
+        if (rulerStart) { rulerStart = null; rulerHover = null; draw2D(); return; }
+        const hitTol = Math.max(0.35, 8 / view2d.scale);
+        for (let i = rulers.length - 1; i >= 0; i--) {
+            const rl = rulers[i];
+            if (distToSegment(mx, my, rl.x1, rl.y1, rl.x2, rl.y2) <= hitTol) { rulers.splice(i, 1); updatePlanner(); return; }
+        }
+        for (let i = gates.length - 1; i >= 0; i--) {
+            const gr = getGateRect(gates[i], lastState.whLength, lastState.whWidth);
+            if (mx >= gr.x - 0.3 && mx <= gr.x + gr.w + 0.3 && my >= gr.y - 0.3 && my <= gr.y + gr.h + 0.3) { removeGate(gates[i].id); return; }
+        }
+        for (let i = pillars.length - 1; i >= 0; i--) {
+            const pl = pillars[i];
+            if (mx >= pl.x && mx <= pl.x + pl.w && my >= pl.y && my <= pl.y + pl.h) { removePillar(pl.id); return; }
+        }
+        for (let i = rooms.length - 1; i >= 0; i--) {
+            const rm = rooms[i];
+            if (mx >= rm.x && mx <= rm.x + rm.w && my >= rm.y && my <= rm.y + rm.h) { removeRoom(rm.id); return; }
+        }
+        for (const r of lastState.active.racks) {
+            if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) { openSecInspector(r); return; }
+        }
+    });
+    c2d.addEventListener('mousedown', e => {
+        if (!lastState) return;
+        if (e.button === 1) { e.preventDefault(); cam2d.panning = true; cam2d.lx = e.clientX; cam2d.ly = e.clientY; c2d.style.cursor = 'grabbing'; return; }
+        if (e.button !== 0) return;
+        if (rulerMode) {
+            const pt = getSnapped2DCoords(e);
+            if (!rulerStart) { rulerStart = pt; rulerHover = pt; draw2D(); }
+            else {
+                if (Math.hypot(pt.x - rulerStart.x, pt.y - rulerStart.y) >= 0.05) rulers.push({ id: Date.now(), x1: rulerStart.x, y1: rulerStart.y, x2: pt.x, y2: pt.y });
+                rulerStart = null; rulerHover = null; updatePlanner();
+            }
+            return;
+        }
+        const rect = c2d.getBoundingClientRect();
+        const mx = (e.clientX - rect.left - view2d.ox) / view2d.scale;
+        const my = (e.clientY - rect.top - view2d.oy) / view2d.scale;
+        mouseDownPos = { x: e.clientX, y: e.clientY };
+        didMove = false;
+
+        const handleTol = Math.max(0.35, 9 / view2d.scale);
+        for (let i = rooms.length - 1; i >= 0; i--) {
+            const rm = rooms[i];
+            if (Math.abs(mx - (rm.x + rm.w)) <= handleTol && Math.abs(my - (rm.y + rm.h)) <= handleTol) { dragMode = 'room-resize'; dragItem = rm; c2d.style.cursor = 'nwse-resize'; return; }
+        }
+        const padHit = Math.max(0.15, 4 / view2d.scale);
+        for (let i = pillars.length - 1; i >= 0; i--) {
+            const pl = pillars[i];
+            if (mx >= pl.x - padHit && mx <= pl.x + pl.w + padHit && my >= pl.y - padHit && my <= pl.y + pl.h + padHit) { dragMode = 'pillar'; dragItem = pl; dragOffset = { x: mx - pl.x, y: my - pl.y }; c2d.style.cursor = 'move'; return; }
+        }
+        const gateTol = Math.max(0.35, 8 / view2d.scale);
+        for (let i = gates.length - 1; i >= 0; i--) {
+            const g = gates[i];
+            const gr = getGateRect(g, lastState.whLength, lastState.whWidth);
+            if (mx >= gr.x - gateTol && mx <= gr.x + gr.w + gateTol && my >= gr.y - gateTol && my <= gr.y + gr.h + gateTol) {
+                dragMode = 'gate'; dragItem = g;
+                const along = (g.wall === 'top' || g.wall === 'bottom') ? mx : my;
+                dragOffset = { x: along - g.pos, y: 0 };
+                c2d.style.cursor = (g.wall === 'top' || g.wall === 'bottom') ? 'ew-resize' : 'ns-resize';
+                return;
+            }
+        }
+        for (const r of lastState.active.racks) {
+            if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
+                dragMode = 'row'; dragItem = r;
+                const curShift = rowShifts[r.rowKey] || { x: 0, y: 0 };
+                dragOffset = { x: mx - curShift.x, y: my - curShift.y }; c2d.style.cursor = 'move'; draw2D(); return;
+            }
+        }
+        for (let i = rooms.length - 1; i >= 0; i--) {
+            const rm = rooms[i];
+            if (mx >= rm.x && mx <= rm.x + rm.w && my >= rm.y && my <= rm.y + rm.h) { dragMode = 'room'; dragItem = rm; dragOffset = { x: mx - rm.x, y: my - rm.y }; c2d.style.cursor = 'move'; return; }
+        }
+    });
+
+    window.addEventListener('mousemove', e => {
+        if (!lastState) return;
+        if (cam2d.panning && currentView === '2d') { cam2d.panX += e.clientX - cam2d.lx; cam2d.panY += e.clientY - cam2d.ly; cam2d.lx = e.clientX; cam2d.ly = e.clientY; draw2D(); return; }
+        if (rulerMode && currentView === '2d' && rulerStart) { rulerHover = getSnapped2DCoords(e); draw2D(); return; }
+        if (!dragMode) return;
+        if (mouseDownPos && Math.hypot(e.clientX - mouseDownPos.x, e.clientY - mouseDownPos.y) >= 4) didMove = true;
+        if (!didMove) return;
+
+        const rect = c2d.getBoundingClientRect();
+        const mx = (e.clientX - rect.left - view2d.ox) / view2d.scale;
+        const my = (e.clientY - rect.top - view2d.oy) / view2d.scale;
+
+        if (dragMode === 'gate') {
+            const isHorizWall = (dragItem.wall === 'top' || dragItem.wall === 'bottom');
+            const wallLen = isHorizWall ? lastState.whLength : lastState.whWidth;
+            const along = isHorizWall ? mx : my;
+            let nPos = Math.max(0, Math.min(wallLen - dragItem.w, Number((Math.round((along - dragOffset.x) * 2) / 2).toFixed(1))));
+            if (nPos !== dragItem.pos) { dragItem.pos = nPos; renderGatesList(); updatePlanner(true); }
+        } else if (dragMode === 'room-resize') {
+            let nw = Math.max(1.0, Math.min(lastState.whLength - dragItem.x, Math.round((mx - dragItem.x) * 2) / 2));
+            let nh = Math.max(1.0, Math.min(lastState.whWidth - dragItem.y, Math.round((my - dragItem.y) * 2) / 2));
+            if (nw !== dragItem.w || nh !== dragItem.h) { dragItem.w = nw; dragItem.h = nh; renderRoomsList(); updatePlanner(true); }
+        } else if (dragMode === 'pillar') {
+            let nx = Math.max(0, Math.min(lastState.whLength - dragItem.w, Number((Math.round((mx - dragOffset.x) * 10) / 10).toFixed(1))));
+            let ny = Math.max(0, Math.min(lastState.whWidth - dragItem.h, Number((Math.round((my - dragOffset.y) * 10) / 10).toFixed(1))));
+            if (nx !== dragItem.x || ny !== dragItem.y) { dragItem.x = nx; dragItem.y = ny; renderPillarsList(); updatePlanner(true); }
+        } else if (dragMode === 'row') {
+            let sx = Number((Math.round((mx - dragOffset.x) * 10) / 10).toFixed(1));
+            let sy = Number((Math.round((my - dragOffset.y) * 10) / 10).toFixed(1));
+            const prev = rowShifts[dragItem.rowKey] || { x: 0, y: 0 };
+            const rowRacks = lastState.active.racks.filter(r => r.rowKey === dragItem.rowKey);
+            if (rowRacks.length > 0) {
+                const baseMinX = Math.min(...rowRacks.map(r => r.x - prev.x)), baseMaxX = Math.max(...rowRacks.map(r => r.x + r.w - prev.x));
+                const baseMinY = Math.min(...rowRacks.map(r => r.y - prev.y)), baseMaxY = Math.max(...rowRacks.map(r => r.y + r.h - prev.y));
                 sx = Number((Math.round(Math.max(-baseMinX, Math.min(lastState.whLength - baseMaxX, sx)) * 10) / 10).toFixed(1));
                 sy = Number((Math.round(Math.max(-baseMinY, Math.min(lastState.whWidth - baseMaxY, sy)) * 10) / 10).toFixed(1));
             }
@@ -1223,6 +1547,7 @@
         c2d.style.cursor = rulerMode ? 'crosshair' : 'default';
         if (wasRow && currentView === '2d') draw2D();
     });
+
     function drawDimBadge(ctx, x1, y1, x2, y2, meters, isHorizontal, strokeCol, borderCol, textCol) {
         if (meters <= 0.01) return;
         const label = `${Number(meters.toFixed(2))} м`;
