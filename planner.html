@@ -2162,9 +2162,6 @@
                 if (m.rotated) {
                     const cxRow = (m.minX + m.maxX) / 2 - cx;
                     const m1 = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
-                if (m.rotated) {
-                    const cxRow = (m.minX + m.maxX) / 2 - cx;
-                    const m1 = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
                     m1.rotation.y = Math.PI;
                     m1.position.set(cxRow, labelY, m.minY - cz - 0.05);
                     const m2 = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
