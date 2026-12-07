@@ -323,7 +323,7 @@
             </div>
             <div class="g2">
                 <label class="chk-row"><input type="checkbox" id="showRowBadges" checked> Таблички рядов (2 стор.)</label>
-                <label class="chk-row"><input type="checkbox" id="showLabels" checked> Номера секций</label>
+                <label class="chk-row"><input type="checkbox" id="showLabels" checked> Подписи рядов / секций</label>
             </div>
             <div class="g2">
                 <label class="chk-row"><input type="checkbox" id="showWalls3d" checked> Стены в 3D</label>
@@ -865,7 +865,6 @@
         const numDir = document.getElementById('rowNumDir') ? document.getElementById('rowNumDir').value : 'ltr';
 
         const dimAlong = isVert ? (y1 - y0) : (x1 - x0);
-        const dimAcross = isVert ? (x1 - x0) : (y1 - y0);
         const baysPerRow = Math.max(0, Math.floor(dimAlong / blockP.bayLength));
         if (baysPerRow === 0) return { racks, rowsMeta, nextRowIdx: startRowIdx };
 
@@ -875,18 +874,44 @@
 
         const subRowDefs = [];
         const pairGap = isFloorBlock ? 0.04 : 0.1;
-        if (curAcross + blockP.rackDepth <= maxAcross) {
+
+        // Проверка: не попадает ли линия ряда на колонну (если да — сдвигаем ряд сразу за колонну)
+        const snapPastPillars = (pos, depth) => {
+            let p = pos;
+            let moved = true;
+            while (moved) {
+                moved = false;
+                for (const pl of pillarList) {
+                    const plStart = isVert ? pl.x : pl.y;
+                    const plEnd = isVert ? (pl.x + pl.w) : (pl.y + pl.h);
+                    if (p < plEnd + 0.08 && p + depth > plStart - 0.08) {
+                        p = Number((plEnd + 0.1).toFixed(2));
+                        moved = true;
+                    }
+                }
+            }
+            return p;
+        };
+
+        curAcross = snapPastPillars(curAcross, blockP.rackDepth);
+        if (curAcross + blockP.rackDepth <= maxAcross + 0.01) {
             subRowDefs.push({ acrossPos: curAcross, type: 'single' });
             curAcross += blockP.rackDepth + blockP.aisleWidth;
         }
         const dblW = 2 * blockP.rackDepth + pairGap;
-        while (curAcross + dblW + blockP.aisleWidth + blockP.rackDepth <= maxAcross) {
-            subRowDefs.push({ acrossPos: curAcross, type: 'double' });
-            curAcross += blockP.rackDepth + pairGap;
-            subRowDefs.push({ acrossPos: curAcross, type: 'double' });
-            curAcross += blockP.rackDepth + blockP.aisleWidth;
+        while (true) {
+            curAcross = snapPastPillars(curAcross, dblW);
+            if (curAcross + dblW + blockP.aisleWidth + blockP.rackDepth <= maxAcross + 0.01) {
+                subRowDefs.push({ acrossPos: curAcross, type: 'double' });
+                curAcross += blockP.rackDepth + pairGap;
+                subRowDefs.push({ acrossPos: curAcross, type: 'double' });
+                curAcross += blockP.rackDepth + blockP.aisleWidth;
+            } else {
+                break;
+            }
         }
-        if (curAcross + blockP.rackDepth <= maxAcross) {
+        curAcross = snapPastPillars(curAcross, blockP.rackDepth);
+        if (curAcross + blockP.rackDepth <= maxAcross + 0.01) {
             subRowDefs.push({ acrossPos: curAcross, type: 'single' });
         }
 
@@ -939,6 +964,7 @@
 
         return { racks, rowsMeta, nextRowIdx: startRowIdx + totalSubRows };
     }
+
     function calculateLayout(dimX, dimY, p, roomList, pillarList, gateRects, isVertical) {
         if (!racksEnabled) return { racks: [], rowsMeta: [], rowCount: 0, totalBays: 0, totalFrames: 0, totalBeams: 0, rackPallets: 0, floorPallets: 0, totalPallets: 0, cutRects: [] };
 
@@ -995,10 +1021,12 @@
             }
         }
 
+        // Укладка паллет в зоны с типом "Напольное хранение" (без обрезки краёв, если зона узкая)
         let floorZoneIdx = 0;
         roomList.filter(rm => rm.storageType === 'floor').forEach(rm => {
+            const zIsVert = rm.h >= rm.w;
             const zFloorP = { ...floorP, aisleWidth: rm.zoneAst || floorP.aisleWidth };
-            const zRes = buildZoneBlock(rm.x + 0.2, rm.y + 0.2, rm.x + rm.w - 0.2, rm.y + rm.h - 0.2, zFloorP, true, isVertical, [], pillarList, allGateAndCutRects, floorZoneIdx, 'ЗН');
+            const zRes = buildZoneBlock(rm.x, rm.y, rm.x + rm.w, rm.y + rm.h, zFloorP, true, zIsVert, [], pillarList, allGateAndCutRects, floorZoneIdx, 'ЗН');
             floorZoneIdx = zRes.nextRowIdx;
             racks.push(...zRes.racks);
         });
@@ -2134,6 +2162,10 @@
                 if (m.rotated) {
                     const cxRow = (m.minX + m.maxX) / 2 - cx;
                     const m1 = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
+                if (m.rotated) {
+                    const cxRow = (m.minX + m.maxX) / 2 - cx;
+                    const m1 = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
+                    m1.rotation.y = Math.PI;
                     m1.position.set(cxRow, labelY, m.minY - cz - 0.05);
                     const m2 = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
                     m2.position.set(cxRow, labelY, m.maxY - cz + 0.05);
@@ -2141,7 +2173,7 @@
                 } else {
                     const czRow = (m.minY + m.maxY) / 2 - cz;
                     const m1 = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
-                    m1.rotation.y = Math.PI / 2;
+                    m1.rotation.y = -Math.PI / 2;
                     m1.position.set(m.minX - cx - 0.05, labelY, czRow);
                     const m2 = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
                     m2.rotation.y = Math.PI / 2;
