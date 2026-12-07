@@ -331,6 +331,7 @@
             </div>
             <label class="chk-row" style="color: var(--primary); font-weight: 600;">
                 <input type="checkbox" id="showRowGaps" checked> Авто-размеры проходов (2D и 3D)
+                </label>
             <div class="g3" style="grid-template-columns: 1fr 1fr 0.8fr;">
                 <button class="btn btn-outline" id="btnZoom2d" onclick="resetZoom2D()">🔍 Зум: 100%</button>
                 <button class="btn btn-outline" id="btnRuler" onclick="toggleRulerMode()">📏 Линейка: ВЫКЛ</button>
@@ -1821,7 +1822,7 @@ const hitsPillar = (pos, depth) => {
             ctx.strokeRect(px, py, pw, ph);
         });
 
-        if (p.showRowBadges && active.rowsMeta) {
+        if (p.showRowBadges2d && active.rowsMeta) {
             ctx.save();
             ctx.font = 'bold 10px sans-serif';
             ctx.textAlign = 'center';
