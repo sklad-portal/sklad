@@ -9,88 +9,37 @@
     <script src="cloud-sync.js"></script>
     <style>
         :root {
-            --bg: #e2e8f0;
-            --sidebar-bg: #f1f5f9;
-            --panel: #ffffff;
-            --primary: #2563eb;
-            --primary-hover: #1d4ed8;
-            --success: #16a34a;
-            --danger: #ef4444;
-            --warning: #d97706;
-            --text: #1e293b;
-            --muted: #64748b;
-            --border: #cbd5e1;
-            --border-light: #e2e8f0;
+            --bg: #e2e8f0; --sidebar-bg: #f1f5f9; --panel: #ffffff; --primary: #2563eb;
+            --primary-hover: #1d4ed8; --success: #16a34a; --danger: #ef4444; --warning: #d97706;
+            --text: #1e293b; --muted: #64748b; --border: #cbd5e1; --border-light: #e2e8f0;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
         body { display: flex; height: 100vh; background: var(--bg); color: var(--text); overflow: hidden; }
-
-        /* === ЭКРАН БЛОКИРОВКИ ПО ПАРОЛЮ === */
         .auth-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(15, 23, 42, 0.96);
-            backdrop-filter: blur(6px);
-            z-index: 9999;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            position: fixed; inset: 0; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(6px);
+            z-index: 9999; display: flex; align-items: center; justify-content: center;
         }
         .auth-box {
-            background: #ffffff;
-            padding: 24px 28px;
-            border-radius: 12px;
-            width: 330px;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            text-align: center;
+            background: #ffffff; padding: 24px 28px; border-radius: 12px; width: 330px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4); display: flex; flex-direction: column; gap: 12px; text-align: center;
         }
         .auth-box h2 { font-size: 16px; color: var(--text); }
         .auth-box p { font-size: 12px; color: var(--muted); }
         .auth-err { color: var(--danger); font-size: 11px; font-weight: 600; min-height: 14px; }
-
-        /* === ЛЕВАЯ ПАНЕЛЬ (САЙДБАР) === */
         .sidebar {
-            width: 390px;
-            height: 100vh;
-            background: var(--sidebar-bg);
-            border-right: 1px solid var(--border);
-            display: flex;
-            flex-direction: column;
-            z-index: 10;
-            box-shadow: 2px 0 12px rgba(15, 23, 42, 0.06);
+            width: 395px; height: 100vh; background: var(--sidebar-bg); border-right: 1px solid var(--border);
+            display: flex; flex-direction: column; z-index: 10; box-shadow: 2px 0 12px rgba(15, 23, 42, 0.06);
         }
-
-        /* === ВЕРХНЯЯ ШАПКА ЛЕВОЙ ПАНЕЛИ (Название, Undo/Redo, 2D/3D) === */
         .sidebar-header {
-            flex-shrink: 0;
-            background: var(--panel);
-            padding: 10px 12px;
-            border-bottom: 1px solid var(--border-light);
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
+            flex-shrink: 0; background: var(--panel); padding: 10px 12px; border-bottom: 1px solid var(--border-light);
+            display: flex; flex-direction: column; gap: 8px;
         }
         .header-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
         .wh-title-input {
-            flex: 1;
-            min-width: 0;
-            font-size: 14px !important;
-            font-weight: 700;
-            color: var(--text);
-            border: 1px solid transparent !important;
-            background: #f8fafc;
-            padding: 5px 8px !important;
-            border-radius: 6px;
-            transition: 0.15s;
+            flex: 1; min-width: 0; font-size: 14px !important; font-weight: 700; color: var(--text);
+            border: 1px solid transparent !important; background: #f8fafc; padding: 5px 8px !important; border-radius: 6px; transition: 0.15s;
         }
-        .wh-title-input:hover, .wh-title-input:focus {
-            border-color: var(--primary) !important;
-            background: #fff;
-            outline: none;
-        }
+        .wh-title-input:hover, .wh-title-input:focus { border-color: var(--primary) !important; background: #fff; outline: none; }
         .undo-group { display: flex; gap: 4px; }
         .icon-btn {
             background: #f8fafc; border: 1px solid var(--border-light); border-radius: 5px;
@@ -98,140 +47,51 @@
         }
         .icon-btn:hover:not(:disabled) { background: #e2e8f0; }
         .icon-btn:disabled { opacity: 0.4; cursor: default; }
-
-        .view-toggle {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            background: #e2e8f0;
-            border-radius: 7px;
-            padding: 3px;
-        }
+        .view-toggle { display: grid; grid-template-columns: 1fr 1fr; background: #e2e8f0; border-radius: 7px; padding: 3px; }
         .view-btn {
-            border: none;
-            background: transparent;
-            padding: 5px 11px;
-            font-size: 12px;
-            font-weight: 600;
-            border-radius: 5px;
-            cursor: pointer;
-            color: var(--muted);
-            transition: 0.15s;
+            border: none; background: transparent; padding: 5px 11px; font-size: 12px; font-weight: 600;
+            border-radius: 5px; cursor: pointer; color: var(--muted); transition: 0.15s;
         }
-        .view-btn.active {
-            background: #fff;
-            color: var(--primary);
-            box-shadow: 0 1px 3px rgba(0,0,0,0.12);
-        }
-        /* === ОБЛАСТЬ ПРОКРУТКИ ДЛЯ 4 БЛОКОВ НАСТРОЕК === */
+        .view-btn.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
         .sidebar-scroll {
-            flex: 1;
-            min-height: 0;
-            overflow-y: auto;
-            padding: 10px 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
+            flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px;
         }
         .sidebar-scroll::-webkit-scrollbar { width: 6px; }
         .sidebar-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-
-        /* === ОБЩИЕ СТИЛИ ДЛЯ ВСЕХ 4 БЛОКОВ === */
         details.card-block {
-            flex-shrink: 0;
-            background: var(--panel);
-            border: 1px solid var(--border-light);
-            border-radius: 8px;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+            flex-shrink: 0; background: var(--panel); border: 1px solid var(--border-light);
+            border-radius: 8px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
         }
         details.card-block summary {
-            padding: 9px 12px;
-            font-size: 12px;
-            font-weight: 700;
-            color: var(--text);
-            cursor: pointer;
-            list-style: none;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            user-select: none;
-            background: #ffffff;
-            border-radius: 8px;
-            transition: background 0.15s;
+            padding: 9px 12px; font-size: 12px; font-weight: 700; color: var(--text); cursor: pointer;
+            list-style: none; display: flex; align-items: center; justify-content: space-between;
+            user-select: none; background: #ffffff; border-radius: 8px; transition: background 0.15s;
         }
         details.card-block summary:hover { background: #f8fafc; }
         details.card-block summary::-webkit-details-marker { display: none; }
-        details.card-block summary::after {
-            content: "▾";
-            font-size: 13px;
-            color: var(--muted);
-            transition: transform 0.2s ease;
-        }
+        details.card-block summary::after { content: "▾"; font-size: 13px; color: var(--muted); transition: transform 0.2s ease; }
         details.card-block[open] summary::after { transform: rotate(180deg); }
-        details.card-block[open] summary {
-            border-bottom: 1px solid var(--border-light);
-            border-radius: 8px 8px 0 0;
-            background: #f8fafc;
-        }
-        .card-body {
-            padding: 10px 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
+        details.card-block[open] summary { border-bottom: 1px solid var(--border-light); border-radius: 8px 8px 0 0; background: #f8fafc; }
+        .card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
         .sub-divider { border: none; border-top: 1px dashed var(--border-light); margin: 2px 0; }
         .sub-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
-
-        /* === ПРЕДУПРЕЖДЕНИЯ И ИНФОРМАЦИОННЫЕ ПЛАШКИ (Блок 2) === */
-        .alert-box {
-            padding: 6px 8px;
-            border-radius: 5px;
-            font-size: 11px;
-            line-height: 1.35;
-        }
+        .alert-box { padding: 6px 8px; border-radius: 5px; font-size: 11px; line-height: 1.35; }
         .alert-ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
         .alert-warn { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-weight: 600; }
-
-        /* === СЕТКИ ПОЛЕЙ ВВОДА === */
         .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
         .g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
         .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
         .inp { display: flex; flex-direction: column; gap: 3px; }
         label { font-size: 11px; color: var(--muted); font-weight: 500; }
         input[type="number"], input[type="text"], input[type="password"], select {
-            width: 100%;
-            padding: 5px 7px;
-            border: 1px solid var(--border-light);
-            border-radius: 5px;
-            font-size: 12px;
-            color: var(--text);
-            background: #fff;
-            transition: border-color 0.15s;
+            width: 100%; padding: 5px 7px; border: 1px solid var(--border-light); border-radius: 5px;
+            font-size: 12px; color: var(--text); background: #fff; transition: border-color 0.15s;
         }
-        input[type="number"]:focus, input[type="text"]:focus, input[type="password"]:focus, select:focus {
-            outline: none;
-            border-color: var(--primary);
-        }
-        .chk-row {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 11px;
-            color: var(--text);
-            cursor: pointer;
-            user-select: none;
-        }
-        /* === КНОПКИ === */
+        input:focus, select:focus { outline: none; border-color: var(--primary); }
+        .chk-row { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text); cursor: pointer; user-select: none; }
         .btn {
-            background: var(--primary);
-            color: #fff;
-            border: none;
-            padding: 6px 9px;
-            border-radius: 5px;
-            font-size: 11px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: 0.15s;
-            text-align: center;
+            background: var(--primary); color: #fff; border: none; padding: 6px 9px; border-radius: 5px;
+            font-size: 11px; font-weight: 600; cursor: pointer; transition: 0.15s; text-align: center;
         }
         .btn:hover { opacity: 0.9; }
         .btn-green { background: var(--success); }
@@ -240,87 +100,26 @@
         .btn-outline { background: #f8fafc; color: var(--text); border: 1px solid var(--border-light); }
         .btn-outline:hover { background: #f1f5f9; border-color: var(--border); }
         .btn-ruler-active { background: #7c3aed !important; color: #fff !important; border: none !important; }
-
-        /* === СПИСКИ ВОРОТ, СТОЛБОВ И ЗОН (Блок 1 и Блок 3) === */
-        .rooms-list {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            max-height: 105px;
-            min-height: 26px;
-            overflow-y: auto;
-            padding-right: 2px;
-        }
+        .rooms-list { display: flex; flex-direction: column; gap: 4px; max-height: 105px; min-height: 26px; overflow-y: auto; padding-right: 2px; }
         .room-item {
-            flex-shrink: 0;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: #f8fafc;
-            border: 1px solid var(--border-light);
-            padding: 4px 8px;
-            border-radius: 5px;
-            font-size: 11px;
+            flex-shrink: 0; display: flex; justify-content: space-between; align-items: center;
+            background: #f8fafc; border: 1px solid var(--border-light); padding: 4px 8px; border-radius: 5px; font-size: 11px;
         }
-        .del-btn {
-            background: #fee2e2;
-            color: var(--danger);
-            border: 1px solid #fecaca;
-            border-radius: 4px;
-            padding: 1px 6px;
-            cursor: pointer;
-            font-size: 10px;
-            font-weight: 700;
-        }
+        .del-btn { background: #fee2e2; color: var(--danger); border: 1px solid #fecaca; border-radius: 4px; padding: 1px 6px; cursor: pointer; font-size: 10px; font-weight: 700; }
         .del-btn:hover { background: var(--danger); color: #fff; }
-
-        /* === ЗАКРЕПЛЕННЫЙ ПОДВАЛ ЛЕВОЙ ПАНЕЛИ === */
-        .sidebar-footer {
-            flex-shrink: 0;
-            background: var(--panel);
-            border-top: 1px solid var(--border);
-            padding: 10px 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-        .stats-box {
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            border-radius: 7px;
-            padding: 7px 10px;
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-        }
+        .sidebar-footer { flex-shrink: 0; background: var(--panel); border-top: 1px solid var(--border); padding: 9px 12px; display: flex; flex-direction: column; gap: 7px; }
+        .stats-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 7px; padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; }
         .s-row { display: flex; justify-content: space-between; font-size: 11px; color: #334155; }
-        .s-row.main {
-            font-weight: 700;
-            font-size: 13px;
-            color: var(--primary);
-            border-top: 1px solid #bfdbfe;
-            padding-top: 4px;
-            margin-top: 2px;
-        }
-        .s-row.budget {
-            font-weight: 700;
-            font-size: 11px;
-            color: #15803d;
-        }
-
-        /* === ПРАВАЯ РАБОЧАЯ ОБЛАСТЬ === */
+        .s-row.main { font-weight: 700; font-size: 13px; color: var(--primary); border-top: 1px solid #bfdbfe; padding-top: 4px; margin-top: 2px; }
+        .s-row.budget { font-weight: 700; font-size: 11px; color: #15803d; }
         .workspace { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; background: var(--bg); overflow: hidden; }
         canvas { background: #fff; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
         #view3dContainer { display: none; width: calc(100% - 40px); height: calc(100% - 40px); border-radius: 8px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.08); background: #dbeafe; }
-        .overlay-msg {
-            position: absolute; top: 12px; right: 12px; background: rgba(15,23,42,0.85); color: #fff;
-            padding: 6px 11px; border-radius: 6px; font-size: 11px; pointer-events: none; z-index: 5;
-        }
+        .overlay-msg { position: absolute; top: 12px; right: 12px; background: rgba(15,23,42,0.85); color: #fff; padding: 6px 11px; border-radius: 6px; font-size: 11px; pointer-events: none; z-index: 5; }
     </style>
 </head>
 <body>
 
-<!-- ==================== ЭКРАН БЛОКИРОВКИ ПО ПАРОЛЮ ==================== -->
 <div class="auth-overlay" id="authOverlay" style="display:none;">
     <div class="auth-box">
         <h2>🔒 Планировщик склада PRO</h2>
@@ -331,13 +130,10 @@
     </div>
 </div>
 
-<!-- ==================== ЛЕВАЯ ПАНЕЛЬ УПРАВЛЕНИЯ ==================== -->
 <aside class="sidebar">
-
-    <!-- ШАПКА ПАНЕЛИ: Название, Undo/Redo (Ctrl+Z / Ctrl+Y) и переключатель 2D/3D -->
     <div class="sidebar-header">
         <div class="header-top">
-    <a href="index.html" class="icon-btn" style="text-decoration:none;" title="Вернуться на главный портал">← Портал</a>
+            <a href="index.html" class="icon-btn" style="text-decoration:none;" title="Вернуться на главный портал">← Портал</a>
             <input type="text" id="whTitle" class="wh-title-input" value="Складской комплекс №1" placeholder="Введите название склада...">
             <div class="undo-group">
                 <button class="icon-btn" id="btnUndo" onclick="undo()" title="Отменить (Ctrl+Z)" disabled>↶</button>
@@ -349,13 +145,9 @@
             <button class="view-btn" id="btn3d" onclick="switchView('3d')">3D Вид</button>
         </div>
     </div>
-
-    <!-- ПРОКРУЧИВАЕМАЯ ЗОНА С 4 БЛОКАМИ НАСТРОЕК -->
     <div class="sidebar-scroll">
-
-        <!-- ==================== БЛОК 1: ГАБАРИТЫ ПОМЕЩЕНИЯ И ВОРОТА ==================== -->
-            <details class="card-block">
-            <summary>📐 Помещение, проезды и ворота</summary>
+        <details class="card-block">
+            <summary>📐 Помещение, 4 проезда и ворота</summary>
             <div class="card-body">
                 <div class="g2">
                     <div class="inp">
@@ -378,7 +170,6 @@
                     </div>
                 </div>
 
-                <!-- Настройки выреза для сложной формы склада (Г, П, Т) -->
                 <div id="shapeCutBox" style="display:none; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:8px; flex-direction:column; gap:6px;">
                     <div style="font-size:10px; font-weight:800; color:#0369a1; text-transform:uppercase;">Параметры выреза стены</div>
                     <div class="g3">
@@ -396,7 +187,6 @@
                     </div>
                 </div>
 
-                <!-- Настройки мезонина -->
                 <div id="mezzSettingsBox" style="display:none; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:8px; padding:8px; flex-direction:column; gap:6px;">
                     <div style="font-size:10px; font-weight:800; color:#6d28d9; text-transform:uppercase;">Параметры мезонина (полочный / ярусный)</div>
                     <div class="g3">
@@ -411,8 +201,8 @@
                     </div>
                 </div>
 
-                <div id="floorSettingsBox" style="display:none; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:8px; flex-direction:column; gap:6px;">
-                    <div style="font-size:10px; font-weight:800; color:#b45309; text-transform:uppercase;">Параметры напольного хранения</div>
+                <div id="floorSettingsBox" style="display:block; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:8px; flex-direction:column; gap:6px;">
+                    <div style="font-size:10px; font-weight:800; color:#b45309; text-transform:uppercase;">Параметры напольного хранения (общего и в зонах)</div>
                     <div class="g3">
                         <div class="inp"><label>Макс. высота (м)</label><input type="number" id="floorMaxH" value="2.8" min="0.8" max="12.0" step="0.1"></div>
                         <div class="inp"><label>Паллет вверх (яр)</label><input type="number" id="floorLevels" value="2" min="1" max="8" step="1"></div>
@@ -432,15 +222,17 @@
                         </div>
                     </div>
                 </div>
+
                 <div class="g3">
                     <div class="inp"><label>Длина X (м)</label><input type="number" id="whLength" value="48" min="10" max="300"></div>
                     <div class="inp"><label>Ширина Y (м)</label><input type="number" id="whWidth" value="24" min="10" max="300"></div>
                     <div class="inp"><label>Высота Z (м)</label><input type="number" id="wallHeight" value="8.0" min="3" max="25" step="0.5"></div>
                 </div>
-                <div class="g3">
-                    <div class="inp"><label>Проезд 1 (м)</label><input type="number" id="aisleStart" value="4.0" min="0" max="20" step="0.5"></div>
-                    <div class="inp"><label>Проезд 2 (м)</label><input type="number" id="aisleEnd" value="3.0" min="0" max="20" step="0.5"></div>
-                    <div class="inp"><label>Отступ стен</label><input type="number" id="wallClearance" value="0.5" min="0" max="5" step="0.1"></div>
+                <div class="g4">
+                    <div class="inp"><label>Проезд слева</label><input type="number" id="aisleStart" value="4.0" min="0" max="25" step="0.5"></div>
+                    <div class="inp"><label>Проезд справа</label><input type="number" id="aisleEnd" value="3.0" min="0" max="25" step="0.5"></div>
+                    <div class="inp"><label>Проезд сверху</label><input type="number" id="aisleTop" value="0.5" min="0" max="25" step="0.5"></div>
+                    <div class="inp"><label>Проезд снизу</label><input type="number" id="aisleBottom" value="0.5" min="0" max="25" step="0.5"></div>
                 </div>
 
                 <hr class="sub-divider">
@@ -457,7 +249,7 @@
                     </div>
                     <div class="inp"><label>Поз. (м)</label><input type="number" id="gatePos" value="10" min="0" step="0.5"></div>
                     <div class="inp"><label>Шир. (м)</label><input type="number" id="gateW" value="3.0" min="1" max="10" step="0.5"></div>
-                    <div class="inp"><label>Буфер</label><input type="number" id="gateClear" value="3.0" min="0" max="10" step="0.5" title="Свободная зона перед воротами"></div>
+                    <div class="inp"><label>Буфер (м)</label><input type="number" id="gateClear" value="3.0" min="0" max="15" step="0.5" title="0 = без буфера"></div>
                 </div>
                 <div class="g2">
                     <button class="btn" onclick="addGate()">+ Добавить ворота</button>
@@ -467,7 +259,6 @@
             </div>
         </details>
 
-        <!-- ==================== БЛОК 2: СТЕЛЛАЖИ, ПАЛЛЕТЫ И ТЕХНИКА ==================== -->
         <details class="card-block">
             <summary>🗄️ Стеллажи, паллеты и техника</summary>
             <div class="card-body">
@@ -503,10 +294,9 @@
                     <div class="inp"><label>Паллет/секц</label><input type="number" id="palletsPerBay" value="3" min="1" max="6" oninput="setCustomPresets()"></div>
                 </div>
 
-                <!-- Индикатор контроля высоты Z -->
                 <div id="heightCheckBox" class="alert-box alert-ok">Высота стеллажа в норме</div>
 
-                <div class="g3" style="grid-template-columns: 1.4fr 0.8fr 1fr;">
+                <div class="g2">
                     <div class="inp">
                         <label>Ориентация рядов</label>
                         <select id="orientation">
@@ -515,8 +305,17 @@
                             <option value="vertical">Поперек (по Y)</option>
                         </select>
                     </div>
+                    <div class="inp">
+                        <label>Нумерация рядов</label>
+                        <select id="rowOrder">
+                            <option value="asc" selected>Слева направо / Сверху вниз</option>
+                            <option value="desc">Справа налево / Снизу вверх</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="g2">
                     <div class="inp"><label>Префикс ряда</label><input type="text" id="rowPrefix" value="Р" maxlength="8" placeholder="Напр. A-"></div>
-                    <div class="inp"><label>Ср. объём (м³)</label><input type="number" id="palletVolume" value="1.2" min="0.1" max="10" step="0.1"></div>
+                    <div class="inp"><label>Ср. объём паллеты (м³)</label><input type="number" id="palletVolume" value="1.2" min="0.1" max="10" step="0.1"></div>
                 </div>
                 <hr class="sub-divider">
                 <div class="g2">
@@ -526,46 +325,54 @@
                 <button class="btn btn-red" id="btnToggleRacks" onclick="toggleAllRacks()">Очистить стеллажи</button>
             </div>
         </details>
-        <!-- ==================== БЛОК 3: КОЛОННЫ И ФУНКЦИОНАЛЬНЫЕ ЗОНЫ ==================== -->
+
         <details class="card-block">
-            <summary>🏗️ Колонны и функциональные зоны</summary>
+            <summary>🏗️ Колонны, здания внутри и зоны</summary>
             <div class="card-body">
-                <div class="sub-label">Несущие колонны 0,6×0,6 м</div>
-                <div class="g3" style="grid-template-columns: 1fr 1fr 1.3fr;">
+                <div class="sub-label">Несущие колонны (0.6×0.6 или 0.3×0.6 м)</div>
+                <div class="g3">
+                    <div class="inp">
+                        <label>Сечение колонны</label>
+                        <select id="colSize">
+                            <option value="0.6x0.6" selected>0.6 × 0.6 м</option>
+                            <option value="0.3x0.6">0.3 × 0.6 м</option>
+                            <option value="0.6x0.3">0.6 × 0.3 м</option>
+                        </select>
+                    </div>
                     <div class="inp"><label>Шаг X (м)</label><input type="number" id="colStepX" value="12" min="3" max="48" step="1"></div>
                     <div class="inp"><label>Шаг Y (м)</label><input type="number" id="colStepY" value="12" min="3" max="48" step="1"></div>
-                    <div class="inp"><label>Авто-сетка</label><button class="btn btn-green" onclick="generatePillarGrid()">Сетка колонн</button></div>
                 </div>
-                <div class="g2">
+                <div class="g3">
+                    <button class="btn btn-green" onclick="generatePillarGrid()">Авто-сетка</button>
                     <button class="btn" onclick="addPillar()">+ 1 колонна</button>
                     <button class="btn btn-outline" onclick="clearPillars()">Очистить (<span id="pillarCount">0</span>)</button>
                 </div>
                 <div class="rooms-list" id="pillarsList"></div>
 
                 <hr class="sub-divider">
-                <div class="sub-label">Дополнительные зоны (тяните за угол в 2D)</div>
+                <div class="sub-label">Зоны, напольное хранение и здания внутри склада</div>
                 <div class="g4">
-                    <input type="text" id="roomName" value="Приемка" placeholder="Имя" style="grid-column: span 2;">
-                    <input type="number" id="roomW" value="6" min="1" step="0.5" title="Длина (м)">
-                    <input type="number" id="roomH" value="8" min="1" step="0.5" title="Ширина (м)">
+                    <input type="text" id="roomName" value="Напольное" placeholder="Имя" style="grid-column: span 2;">
+                    <input type="number" id="roomW" value="8" min="1" step="0.5" title="Длина X (м)">
+                    <input type="number" id="roomH" value="10" min="1" step="0.5" title="Ширина Y (м)">
                 </div>
-                <div class="g2">
-                    <div class="inp">
-                        <label>Назначение зоны</label>
+                <div class="g3">
+                    <div class="inp" style="grid-column: span 2;">
+                        <label>Тип объекта / зоны</label>
                         <select id="roomStorageType">
-                            <option value="none">🚫 Без хранения (Экспедиция)</option>
-                            <option value="floor">📦 Напольное хранение (свой AST)</option>
-                            <option value="rack">🗄️ Стеллажное хранение (свой AST)</option>
+                            <option value="floor" selected>📦 Напольное хранение (считает паллеты!)</option>
+                            <option value="none">🚫 Разметка пола (Приёмка / Экспедиция)</option>
+                            <option value="building">🏢 Здание / АБК / Бытовка внутри (3D)</option>
                         </select>
                     </div>
                     <div class="inp">
-                        <label>AST зоны (м, если своя)</label>
-                        <input type="number" id="roomAst" value="2.8" min="1.2" max="6.0" step="0.1">
+                        <label>Высота зд. (м)</label>
+                        <input type="number" id="roomBuildH" value="3.5" min="2" max="15" step="0.5" title="Для здания внутри склада">
                     </div>
                 </div>
                 <div class="g3" style="grid-template-columns: 42px 1fr 1fr;">
                     <input type="color" id="roomColor" value="#fde047" style="height: 27px; padding: 1px; border: 1px solid var(--border-light); border-radius: 5px; cursor: pointer;">
-                    <button class="btn" onclick="addRoom()">+ Зона</button>
+                    <button class="btn" onclick="addRoom()">+ Добавить</button>
                     <button class="btn btn-red" onclick="clearAllRooms()">Очистить все</button>
                 </div>
                 <div class="rooms-list" id="roomsList"></div>
@@ -598,16 +405,17 @@
                     </div>
                 </div>
                 <div class="g2">
-                    <label class="chk-row"><input type="checkbox" id="showLabels" checked> Подписи рядов</label>
-                    <label class="chk-row"><input type="checkbox" id="showWalls3d" checked> Стены в 3D</label>
+                    <label class="chk-row"><input type="checkbox" id="showRowBadges" checked> Таблички рядов (с 2 сторон)</label>
+                    <label class="chk-row"><input type="checkbox" id="showLabels" checked> Номера секций</label>
                 </div>
                 <div class="g2">
+                    <label class="chk-row"><input type="checkbox" id="showWalls3d" checked> Стены в 3D</label>
                     <label class="chk-row" style="color: var(--primary); font-weight: 600;">
                         <input type="checkbox" id="showRowGaps" checked> Авто-размеры (2D/3D)
                     </label>
-                    <button class="btn btn-outline" id="btnZoom2d" onclick="resetZoom2D()">🔍 Зум 2D: 100%</button>
                 </div>
-                <div class="g2">
+                <div class="g3" style="grid-template-columns: 1fr 1fr 0.8fr;">
+                    <button class="btn btn-outline" id="btnZoom2d" onclick="resetZoom2D()">🔍 Зум: 100%</button>
                     <button class="btn btn-outline" id="btnRuler" onclick="toggleRulerMode()">📏 Линейка: ВЫКЛ</button>
                     <button class="btn btn-outline" onclick="clearRulers()">Стереть (<span id="rulerCount">0</span>)</button>
                 </div>
@@ -635,18 +443,21 @@
         </details>
 
     </div><!-- Конец прокручиваемой зоны 4 блоков -->
+
     <!-- ==================== ЗАКРЕПЛЕННЫЙ ПОДВАЛ: СТАТИСТИКА И ЭКСПОРТ ==================== -->
     <div class="sidebar-footer">
         <div class="stats-box">
-            <div class="s-row"><span>Рядов / Секций:</span><strong id="statRowsBays">0 / 0</strong></div>
+            <div class="s-row"><span>Рядов / Секций (стеллажи):</span><strong id="statRowsBays">0 / 0</strong></div>
             <div class="s-row"><span>Стойки (рамы) / Балки:</span><strong id="statFramesBeams">0 / 0</strong></div>
+            <div class="s-row"><span>Стеллажное хранение:</span><strong id="statRackPallets" style="color:#1d4ed8;">0 паллет</strong></div>
+            <div class="s-row"><span>Напольное хранение:</span><strong id="statFloorPallets" style="color:#b45309;">0 паллет</strong></div>
             <div class="s-row"><span>Объём хранения (м³):</span><strong id="statVolumeM3">0 м³</strong></div>
             <div class="s-row"><span>Полезн. площадь / Плотность:</span><strong id="statEfficiency">0% / 0 п/м²</strong></div>
             <div class="s-row"><span>Площадь / Плотность (+ Ast):</span><strong id="statEfficiencyAst">0% / 0 п/м²</strong></div>
             <div class="s-row budget"><span>Ориентировочный бюджет:</span><span id="statBudget">0 ₽</span></div>
-            <div class="s-row main"><span>Вместимость:</span><span id="statPallets">0 паллет</span></div>
+            <div class="s-row main"><span>Общая вместимость:</span><span id="statPallets">0 паллет</span></div>
         </div>
-                <div style="display:grid; grid-template-columns: 1.1fr 1.4fr; gap:6px;">
+        <div style="display:grid; grid-template-columns: 1.1fr 1.4fr; gap:6px;">
             <select id="portalCategory" style="font-weight:700; background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;">
                 <option value="rrc">📁 РРЦ / ДРЦ</option>
                 <option value="branches">🏭 Филиал</option>
@@ -676,12 +487,10 @@
             <strong id="secInspTitle" style="font-size:13px; color:#0f172a;">Настройка секции</strong>
             <button onclick="closeSecInspector()" style="background:none; border:none; font-size:16px; cursor:pointer; color:#64748b;">✕</button>
         </div>
-
         <div class="g2">
             <div class="inp"><label>Ярусов в секции</label><input type="number" id="ovLevels" min="1" max="15" step="1"></div>
             <div class="inp"><label>Высота яруса (м)</label><input type="number" id="ovLevelH" min="0.4" max="4.0" step="0.05"></div>
         </div>
-
         <div class="g2">
             <div class="inp">
                 <label>Тип паллет</label>
@@ -703,7 +512,6 @@
                 </select>
             </div>
         </div>
-
         <div style="display:flex; flex-direction:column; gap:6px; margin-top:2px;">
             <button class="btn" onclick="applySecOverride('section')">Применить к этой секции</button>
             <button class="btn" style="background:#0284c7;" onclick="applySecOverride('row')">Применить ко всему ряду</button>
@@ -712,9 +520,8 @@
     </div>
 </div>
 <script>
-    /* === ПРОВЕРКА ПАРОЛЯ ПРИ ВХОДЕ (Поменяй '2026' на свой пароль) === */
     const APP_PASSWORD = '';
-if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none';
+    if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none';
     function checkAuth() {
         const val = document.getElementById('authPassInput').value;
         if (val === APP_PASSWORD) {
@@ -729,7 +536,6 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         document.getElementById('authOverlay').style.display = 'none';
     }
 
-    /* === СОСТОЯНИЕ ПРИЛОЖЕНИЯ === */
     let rooms = [];
     let pillars = [];
     let gates = [];
@@ -741,8 +547,9 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
 
     let rowShifts = {};
     let deletedKeys = new Set();
-        let rackOverrides = {};
+    let rackOverrides = {};
     let selectedSecObj = null;
+
     const PALLET_TYPES_MAP = {
         EUR: { w: 0.8, d: 1.2, label: 'EUR' },
         FIN: { w: 1.0, d: 1.2, label: 'FIN' },
@@ -751,14 +558,14 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
     };
 
     function getEffectiveBayProps(r, p) {
-     const ov = rackOverrides[r.key] || rackOverrides[r.rowKey] || {};
-     const baseLevels = r.customLevels !== undefined ? r.customLevels : p.levels;
-     const baseLevelH = r.customLevelH !== undefined ? r.customLevelH : p.levelHeight;
-     const levels = ov.levels !== undefined ? ov.levels : baseLevels;
-     const levelHeight = ov.levelHeight !== undefined ? ov.levelHeight : baseLevelH;
-     const tunnel = ov.tunnel || 0;
-     const palType = ov.palType || 'default';
-     let palletsPerBay = r.customPalletsPerBay !== undefined ? r.customPalletsPerBay : p.palletsPerBay;
+        const ov = rackOverrides[r.key] || rackOverrides[r.rowKey] || {};
+        const baseLevels = r.customLevels !== undefined ? r.customLevels : p.levels;
+        const baseLevelH = r.customLevelH !== undefined ? r.customLevelH : p.levelHeight;
+        const levels = ov.levels !== undefined ? ov.levels : baseLevels;
+        const levelHeight = ov.levelHeight !== undefined ? ov.levelHeight : baseLevelH;
+        const tunnel = ov.tunnel || 0;
+        const palType = ov.palType || 'default';
+        let palletsPerBay = r.customPalletsPerBay !== undefined ? r.customPalletsPerBay : p.palletsPerBay;
         if (palType !== 'default' && PALLET_TYPES_MAP[palType]) {
             const baySpan = r.rotated ? r.h : r.w;
             palletsPerBay = Math.max(1, Math.floor((baySpan - 0.12) / (PALLET_TYPES_MAP[palType].w + 0.05)));
@@ -810,13 +617,12 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         closeSecInspector();
         updatePlanner();
     }
+
     let currentView = '2d';
     let lastState = null;
-
     let cam2d = { zoom: 1.0, panX: 0, panY: 0, panning: false, lx: 0, ly: 0 };
     let view2d = { pad: 45, scale: 1, ox: 45, oy: 45 };
 
-    /* === ИСТОРИЯ ДЕЙСТВИЙ (Ctrl+Z / Ctrl+Y) === */
     let undoStack = [];
     let redoStack = [];
     let isRestoring = false;
@@ -830,14 +636,16 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             wallHeight: document.getElementById('wallHeight').value,
             aisleStart: document.getElementById('aisleStart').value,
             aisleEnd: document.getElementById('aisleEnd').value,
-            wallClearance: document.getElementById('wallClearance').value,
+            aisleTop: document.getElementById('aisleTop').value,
+            aisleBottom: document.getElementById('aisleBottom').value,
             rackDepth: document.getElementById('rackDepth').value,
             bayLength: document.getElementById('bayLength').value,
             aisleWidth: document.getElementById('aisleWidth').value,
             levels: document.getElementById('levels').value,
             levelHeight: document.getElementById('levelHeight').value,
             palletsPerBay: document.getElementById('palletsPerBay').value,
-            orientation: document.getElementById('orientation').value
+            orientation: document.getElementById('orientation').value,
+            rowNumDir: document.getElementById('rowNumDir').value
         });
     }
 
@@ -862,7 +670,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             racksEnabled = s.racksEnabled;
             rowShifts = s.rowShifts || {};
             deletedKeys = new Set(s.deletedKeys || []);
-            ['whLength','whWidth','wallHeight','aisleStart','aisleEnd','wallClearance','rackDepth','bayLength','aisleWidth','levels','levelHeight','palletsPerBay','orientation'].forEach(k => {
+            ['whLength','whWidth','wallHeight','aisleStart','aisleEnd','aisleTop','aisleBottom','rackDepth','bayLength','aisleWidth','levels','levelHeight','palletsPerBay','orientation','rowNumDir'].forEach(k => {
                 if (s[k] !== undefined && document.getElementById(k)) document.getElementById(k).value = s[k];
             });
             renderGatesList(); renderPillarsList(); renderRoomsList();
@@ -898,7 +706,6 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); }
     });
 
-    /* === ПРЕСЕТЫ ПАЛЛЕТ И ТЕХНИКИ (Блок 2) === */
     function applyPalletPreset() {
         const val = document.getElementById('palletPreset').value;
         if (val === 'EUR') {
@@ -925,7 +732,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         document.getElementById('palletPreset').value = 'CUSTOM';
         document.getElementById('techPreset').value = 'CUSTOM';
     }
-    /* === ФУНКЦИИ БЛОКА 4: ЗУМ 2D И ЛИНЕЙКА === */
+
     function resetZoom2D() {
         cam2d.zoom = 1.0; cam2d.panX = 0; cam2d.panY = 0;
         if (currentView === '2d') draw2D();
@@ -951,7 +758,6 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         else el.textContent = '2D: Колесо — зум | СКМ — сдвиг | ЛКМ — двигать ряды, ворота, зоны | ПКМ — удалить';
     }
 
-    /* === ФУНКЦИИ БЛОКА 2 И ШАПКИ === */
     function toggleAllRacks() {
         racksEnabled = !racksEnabled;
         if (racksEnabled) { deletedKeys.clear(); rowShifts = {}; }
@@ -963,12 +769,13 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
     function getWhTitle() { return (document.getElementById('whTitle').value || '').trim() || 'Склад без названия'; }
     function getSafeFileName(title) { return title.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '_') || 'warehouse'; }
 
-    /* === ФУНКЦИИ БЛОКА 1: ДОКОВЫЕ ВОРОТА === */
+    /* === ДОКОВЫЕ ВОРОТА (буфер 0 м работает корректно) === */
     function addGate() {
         const wall = document.getElementById('gateWall').value;
         const pos = parseFloat(document.getElementById('gatePos').value) || 0;
         const w = parseFloat(document.getElementById('gateW').value) || 3;
-        const clear = parseFloat(document.getElementById('gateClear').value) || 3;
+        const rawClear = parseFloat(document.getElementById('gateClear').value);
+        const clear = isNaN(rawClear) ? 3 : Math.max(0, rawClear);
         gates.push({ id: Date.now(), wall, pos, w, clear });
         renderGatesList(); updatePlanner();
     }
@@ -989,29 +796,39 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         const names = { top: 'Верх', bottom: 'Низ', left: 'Лево', right: 'Право' };
         list.innerHTML = gates.map((g, i) => `
             <div class="room-item">
-                <span>🚪 Ворота №${i + 1} (${names[g.wall]}, ${g.pos}м, шир.${g.w}м)</span>
+                <span>🚪 Ворота №${i + 1} (${names[g.wall]}, ${g.pos}м, шир.${g.w}м, буф.${g.clear}м)</span>
                 <button class="del-btn" onclick="removeGate(${g.id})">✕</button>
             </div>
         `).join('');
     }
+    /* === КОЛОННЫ (0.6x0.6, 0.3x0.6, 0.6x0.3) === */
+    function getSelectedPillarSize() {
+        const val = document.getElementById('colSizePreset') ? document.getElementById('colSizePreset').value : '0.6x0.6';
+        const [w, h] = val.split('x').map(Number);
+        return { w: w || 0.6, h: h || 0.6 };
+    }
 
-    /* === ФУНКЦИИ БЛОКА 3: СЕТКА КОЛОНН И ДОП. ЗОНЫ === */
     function generatePillarGrid() {
         const whLength = parseFloat(document.getElementById('whLength').value) || 48;
         const whWidth = parseFloat(document.getElementById('whWidth').value) || 24;
         const sx = Math.max(3, parseFloat(document.getElementById('colStepX').value) || 12);
         const sy = Math.max(3, parseFloat(document.getElementById('colStepY').value) || 12);
+        const { w, h } = getSelectedPillarSize();
         pillars = [];
         let idCounter = Date.now();
-        for (let x = sx; x < whLength - 0.6; x += sx) {
-            for (let y = sy; y < whWidth - 0.6; y += sy) {
-                pillars.push({ id: idCounter++, x: Number((x - 0.3).toFixed(1)), y: Number((y - 0.3).toFixed(1)), w: 0.6, h: 0.6 });
+        for (let x = sx; x < whLength - w; x += sx) {
+            for (let y = sy; y < whWidth - h; y += sy) {
+                pillars.push({ id: idCounter++, x: Number((x - w / 2).toFixed(1)), y: Number((y - h / 2).toFixed(1)), w, h });
             }
         }
         renderPillarsList(); updatePlanner();
     }
 
-    function addPillar() { pillars.push({ id: Date.now(), x: 6, y: 6, w: 0.6, h: 0.6 }); renderPillarsList(); updatePlanner(); }
+    function addPillar() {
+        const { w, h } = getSelectedPillarSize();
+        pillars.push({ id: Date.now(), x: 6, y: 6, w, h });
+        renderPillarsList(); updatePlanner();
+    }
     function removePillar(id) { pillars = pillars.filter(p => p.id !== id); renderPillarsList(); updatePlanner(); }
     function clearPillars() { pillars = []; renderPillarsList(); updatePlanner(); }
 
@@ -1021,7 +838,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         if (pillars.length === 0) { list.innerHTML = '<div style="font-size:10px;color:#94a3b8;text-align:center;padding:3px;">Нет колонн</div>'; return; }
         list.innerHTML = pillars.map((pl, idx) => `
             <div class="room-item">
-                <span><b>■</b> Колонна №${idx + 1} [${pl.x}; ${pl.y}]</span>
+                <span><b>■</b> Колонна №${idx + 1} (${pl.w}×${pl.h}м) [${pl.x}; ${pl.y}]</span>
                 <button class="del-btn" onclick="removePillar(${pl.id})">✕</button>
             </div>
         `).join('');
@@ -1029,7 +846,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
 
     function toggleStorageModeUI() {
         const mode = document.getElementById('storageMode').value;
-        document.getElementById('floorSettingsBox').style.display = (mode === 'floor' || mode === 'mixed') ? 'flex' : 'none';
+        document.getElementById('floorSettingsBox').style.display = 'flex';
         const mixBox = document.getElementById('mixedSplitBox');
         if (mixBox) mixBox.style.display = (mode === 'mixed') ? 'flex' : 'none';
         const mezzBox = document.getElementById('mezzSettingsBox');
@@ -1064,15 +881,9 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         if (shape === 'T') {
             const sideW = Math.min(cw, (whLength - 4) / 2);
             if (side === 'BR' || side === 'BL') {
-                return [
-                    { x: 0, y: whWidth - ch, w: sideW, h: ch },
-                    { x: whLength - sideW, y: whWidth - ch, w: sideW, h: ch }
-                ];
+                return [{ x: 0, y: whWidth - ch, w: sideW, h: ch }, { x: whLength - sideW, y: whWidth - ch, w: sideW, h: ch }];
             }
-            return [
-                { x: 0, y: 0, w: sideW, h: ch },
-                { x: whLength - sideW, y: 0, w: sideW, h: ch }
-            ];
+            return [{ x: 0, y: 0, w: sideW, h: ch }, { x: whLength - sideW, y: 0, w: sideW, h: ch }];
         }
         return [];
     }
@@ -1083,8 +894,9 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         const h = Math.max(1, parseFloat(document.getElementById('roomH').value) || 6);
         const color = document.getElementById('roomColor').value;
         const storageType = document.getElementById('roomStorageType').value;
+        const heightZ = storageType === 'building' ? Math.max(1, parseFloat(document.getElementById('roomHeightZ').value) || 3.5) : 0;
         const zoneAst = Math.max(1.2, parseFloat(document.getElementById('roomAst').value) || 2.8);
-        rooms.push({ id: Date.now(), name, x: 2, y: 2, w, h, color, storageType, zoneAst });
+        rooms.push({ id: Date.now(), name, x: 2, y: 2, w, h, color, storageType, heightZ, zoneAst });
         renderRoomsList();
         updatePlanner();
     }
@@ -1095,14 +907,14 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
     function renderRoomsList() {
         const list = document.getElementById('roomsList');
         if (rooms.length === 0) { list.innerHTML = '<div style="font-size:10px;color:#94a3b8;text-align:center;padding:3px;">Нет добавленных зон</div>'; return; }
-        list.innerHTML = rooms.map(r => `
-            <div class="room-item">
-                <span><b style="color:${r.color};text-shadow:0 0 1px #000">■</b> ${r.name} (${r.w}×${r.h}м) [${r.x};${r.y}]</span>
+        list.innerHTML = rooms.map(r => {
+            const tag = r.storageType === 'floor' ? '📦 Напол.' : (r.storageType === 'building' ? `🏢 Здание ${r.heightZ || 3.5}м` : '🚫 Зона');
+            return `<div class="room-item">
+                <span><b style="color:${r.color};text-shadow:0 0 1px #000">■</b> ${r.name} (${r.w}×${r.h}м, ${tag})</span>
                 <button class="del-btn" onclick="removeRoom(${r.id})">✕</button>
-            </div>
-        `).join('');
+            </div>`;
+        }).join('');
     }
-    /* === ПРОВЕРКА ПЕРЕСЕЧЕНИЙ С ЗОНАМИ, КОЛОННАМИ И БУФЕРАМИ ВОРОТ === */
     function intersectsObstacle(rx, ry, rw, rh, roomList, pillarList, gateRects) {
         const m = 0.08;
         for (const rm of roomList) {
@@ -1117,7 +929,6 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         return false;
     }
 
-    /* === РАСЧЁТ РАСКЛАДКИ СТЕЛЛАЖЕЙ === */
     function getFloorLevelsCount() {
         return Math.max(1, parseInt(document.getElementById('floorLevels').value) || 2);
     }
@@ -1125,66 +936,89 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         const maxH = Math.max(0.5, parseFloat(document.getElementById('floorMaxH').value) || 2.8);
         return maxH / getFloorLevelsCount();
     }
-    function buildZoneBlock(x0, y0, x1, y1, blockP, isFloorBlock, isVert, roomList, pillarList, gateRects, startRowIdx) {
+
+    function buildZoneBlock(x0, y0, x1, y1, blockP, isFloorBlock, isVert, roomList, pillarList, gateRects, startRowIdx, customPrefix) {
         const racks = [], rowsMeta = [];
-        let rowIdx = startRowIdx;
-        const pref = (document.getElementById('rowPrefix') ? document.getElementById('rowPrefix').value : 'Р').trim();
+        const pref = customPrefix !== undefined ? customPrefix : (document.getElementById('rowPrefix') ? document.getElementById('rowPrefix').value : 'Р').trim();
+        const numDir = document.getElementById('rowNumDir') ? document.getElementById('rowNumDir').value : 'ltr';
 
         const dimAlong = isVert ? (y1 - y0) : (x1 - x0);
         const dimAcross = isVert ? (x1 - x0) : (y1 - y0);
         const baysPerRow = Math.max(0, Math.floor(dimAlong / blockP.bayLength));
-        if (baysPerRow === 0) return { racks, rowsMeta, nextRowIdx: rowIdx };
+        if (baysPerRow === 0) return { racks, rowsMeta, nextRowIdx: startRowIdx };
 
         const startAlong = (isVert ? y0 : x0) + (dimAlong - baysPerRow * blockP.bayLength) / 2;
         let curAcross = isVert ? x0 : y0;
         const maxAcross = isVert ? x1 : y1;
 
-        const addSubRow = (acrossPos, type) => {
-            rowIdx++;
-            const rowCode = `${pref}${rowIdx}`;
-            const rowKey = `${isFloorBlock ? 'F' : 'R'}_${isVert ? 'V' : 'H'}_${rowIdx}`;
-            const rShift = rowShifts[rowKey] || { x: 0, y: 0 };
-            let bayNum = 0, firstBayPos = null;
-
-            for (let i = 0; i < baysPerRow; i++) {
-                const alongPos = startAlong + i * blockP.bayLength;
-                const key = `${rowKey}_${i + 1}`;
-                const wx = isVert ? (acrossPos + rShift.x) : (alongPos + rShift.x);
-                const wy = isVert ? (alongPos + rShift.y) : (acrossPos + rShift.y);
-                const ww = isVert ? blockP.rackDepth : blockP.bayLength;
-                const wh = isVert ? blockP.bayLength : blockP.rackDepth;
-
-                if (!intersectsObstacle(wx, wy, ww, wh, roomList, pillarList, gateRects)) {
-                    bayNum++;
-                    if (!deletedKeys.has(key)) {
-                        if (firstBayPos === null) firstBayPos = { x: wx, y: wy };
-                        racks.push({
-                            key, rowKey, rowIdx, rowCode, bayNum, x: wx, y: wy, w: ww, h: wh,
-                            type, rotated: isVert, isFloor: isFloorBlock,
-                            customLevels: blockP.levels, customLevelH: blockP.levelHeight, customPalletsPerBay: blockP.palletsPerBay
-                        });
-                    }
-                }
-            }
-            if (firstBayPos !== null) {
-                rowsMeta.push({ rowCode, x: firstBayPos.x, y: firstBayPos.y, h: blockP.rackDepth, rotated: isVert });
-            }
-        };
-
+        const subRowDefs = [];
         const pairGap = isFloorBlock ? 0.04 : 0.1;
-        if (curAcross + blockP.rackDepth <= maxAcross) { addSubRow(curAcross, 'single'); curAcross += blockP.rackDepth + blockP.aisleWidth; }
+        if (curAcross + blockP.rackDepth <= maxAcross) {
+            subRowDefs.push({ acrossPos: curAcross, type: 'single' });
+            curAcross += blockP.rackDepth + blockP.aisleWidth;
+        }
         const dblW = 2 * blockP.rackDepth + pairGap;
         while (curAcross + dblW + blockP.aisleWidth + blockP.rackDepth <= maxAcross) {
-            addSubRow(curAcross, 'double'); curAcross += blockP.rackDepth + pairGap;
-            addSubRow(curAcross, 'double'); curAcross += blockP.rackDepth + blockP.aisleWidth;
+            subRowDefs.push({ acrossPos: curAcross, type: 'double' });
+            curAcross += blockP.rackDepth + pairGap;
+            subRowDefs.push({ acrossPos: curAcross, type: 'double' });
+            curAcross += blockP.rackDepth + blockP.aisleWidth;
         }
-        if (curAcross + blockP.rackDepth <= maxAcross) addSubRow(curAcross, 'single');
+        if (curAcross + blockP.rackDepth <= maxAcross) {
+            subRowDefs.push({ acrossPos: curAcross, type: 'single' });
+        }
 
-        return { racks, rowsMeta, nextRowIdx: rowIdx };
+        const totalSubRows = subRowDefs.length;
+        subRowDefs.forEach((def, idxPos) => {
+            const logicalIdx = (numDir === 'rtl') ? (startRowIdx + totalSubRows - idxPos) : (startRowIdx + idxPos + 1);
+            const rowCode = `${pref}${logicalIdx}`;
+            const rowKey = `${isFloorBlock ? 'F' : 'R'}_${isVert ? 'V' : 'H'}_${logicalIdx}_${Math.round(x0)}_${Math.round(y0)}`;
+            const rShift = rowShifts[rowKey] || { x: 0, y: 0 };
+
+            const validSlots = [];
+            for (let i = 0; i < baysPerRow; i++) {
+                const alongPos = startAlong + i * blockP.bayLength;
+                const wx = isVert ? (def.acrossPos + rShift.x) : (alongPos + rShift.x);
+                const wy = isVert ? (alongPos + rShift.y) : (def.acrossPos + rShift.y);
+                const ww = isVert ? blockP.rackDepth : blockP.bayLength;
+                const wh = isVert ? blockP.bayLength : blockP.rackDepth;
+                if (!intersectsObstacle(wx, wy, ww, wh, roomList, pillarList, gateRects)) {
+                    validSlots.push({ i, wx, wy, ww, wh });
+                }
+            }
+
+            if (isVert) validSlots.reverse();
+
+            let rowMinX = Infinity, rowMaxX = -Infinity, rowMinY = Infinity, rowMaxY = -Infinity;
+            validSlots.forEach((slot, sIdx) => {
+                const bayNum = sIdx + 1;
+                const key = `${rowKey}_${slot.i + 1}`;
+                if (!deletedKeys.has(key)) {
+                    rowMinX = Math.min(rowMinX, slot.wx);
+                    rowMaxX = Math.max(rowMaxX, slot.wx + slot.ww);
+                    rowMinY = Math.min(rowMinY, slot.wy);
+                    rowMaxY = Math.max(rowMaxY, slot.wy + slot.wh);
+                    racks.push({
+                        key, rowKey, rowIdx: logicalIdx, rowCode, bayNum,
+                        x: slot.wx, y: slot.wy, w: slot.ww, h: slot.wh,
+                        type: def.type, rotated: isVert, isFloor: isFloorBlock,
+                        customLevels: blockP.levels, customLevelH: blockP.levelHeight, customPalletsPerBay: blockP.palletsPerBay
+                    });
+                }
+            });
+
+            if (rowMinX !== Infinity) {
+                rowsMeta.push({
+                    rowCode, minX: rowMinX, maxX: rowMaxX, minY: rowMinY, maxY: rowMaxY,
+                    depth: blockP.rackDepth, rotated: isVert
+                });
+            }
+        });
+
+        return { racks, rowsMeta, nextRowIdx: startRowIdx + totalSubRows };
     }
-
     function calculateLayout(dimX, dimY, p, roomList, pillarList, gateRects, isVertical) {
-        if (!racksEnabled) return { racks: [], rowsMeta: [], rowCount: 0, totalBays: 0, totalFrames: 0, totalBeams: 0, totalPallets: 0, cutRects: [] };
+        if (!racksEnabled) return { racks: [], rowsMeta: [], rowCount: 0, totalBays: 0, totalFrames: 0, totalBeams: 0, rackPallets: 0, floorPallets: 0, totalPallets: 0, cutRects: [] };
 
         const realW = parseFloat(document.getElementById('whLength').value) || 48;
         const realH = parseFloat(document.getElementById('whWidth').value) || 24;
@@ -1194,37 +1028,30 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         const allGateAndCutRects = [...gateRects, ...cutRects];
 
         const floorP = {
-            ...p,
-            rackDepth: 1.2,
-            bayLength: 0.85,
+            ...p, rackDepth: 1.2, bayLength: 0.85,
             aisleWidth: parseFloat(document.getElementById('floorAst').value) || 2.8,
-            levels: getFloorLevelsCount(),
-            levelHeight: getFloorSingleHeight(),
-            palletsPerBay: 1
+            levels: getFloorLevelsCount(), levelHeight: getFloorSingleHeight(), palletsPerBay: 1
         };
 
         const mTiers = Math.max(1, parseInt(document.getElementById('mezzTiers')?.value) || 1);
         const mShelves = Math.max(1, parseInt(document.getElementById('mezzShelvesPerTier')?.value) || 4);
         const mTierH = Math.max(1.8, parseFloat(document.getElementById('mezzTierH')?.value) || 2.3);
         const mezzP = {
-            ...p,
-            rackDepth: parseFloat(document.getElementById('mezzDepth')?.value) || 0.6,
+            ...p, rackDepth: parseFloat(document.getElementById('mezzDepth')?.value) || 0.6,
             bayLength: parseFloat(document.getElementById('mezzBay')?.value) || 1.5,
             aisleWidth: parseFloat(document.getElementById('mezzAisle')?.value) || 1.3,
-            levels: mTiers * mShelves,
-            levelHeight: mTierH / mShelves,
-            palletsPerBay: 2
+            levels: mTiers * mShelves, levelHeight: mTierH / mShelves, palletsPerBay: 2
         };
 
         const x0 = p.aisleStart, x1 = realW - p.aisleEnd;
-        const y0 = p.wallClearance, y1 = realH - p.wallClearance;
+        const y0 = p.aisleTop, y1 = realH - p.aisleBottom;
         let racks = [], rowsMeta = [];
 
         if (storageMode === 'rack') {
             const res = buildZoneBlock(x0, y0, x1, y1, p, false, isVertical, roomList, pillarList, allGateAndCutRects, 0);
             racks = res.racks; rowsMeta = res.rowsMeta;
         } else if (storageMode === 'floor') {
-            const res = buildZoneBlock(x0, y0, x1, y1, floorP, true, isVertical, roomList, pillarList, allGateAndCutRects, 0);
+            const res = buildZoneBlock(x0, y0, x1, y1, floorP, true, isVertical, roomList, pillarList, allGateAndCutRects, 0, 'Н');
             racks = res.racks; rowsMeta = res.rowsMeta;
         } else if (storageMode === 'mezzanine') {
             const res = buildZoneBlock(x0, y0, x1, y1, mezzP, false, isVertical, roomList, pillarList, allGateAndCutRects, 0);
@@ -1236,22 +1063,30 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             if (axis === 'x') {
                 const sx = Math.max(x0 + 1, Math.min(x1 - 1, splitPos));
                 const rPart = buildZoneBlock(x0, y0, sx - 0.3, y1, p, false, isVertical, roomList, pillarList, allGateAndCutRects, 0);
-                const fPart = buildZoneBlock(sx + 0.3, y0, x1, y1, floorP, true, isVertical, roomList, pillarList, allGateAndCutRects, rPart.nextRowIdx);
+                const fPart = buildZoneBlock(sx + 0.3, y0, x1, y1, floorP, true, isVertical, roomList, pillarList, allGateAndCutRects, 0, 'Н');
                 racks = [...rPart.racks, ...fPart.racks]; rowsMeta = [...rPart.rowsMeta, ...fPart.rowsMeta];
             } else {
                 const sy = Math.max(y0 + 1, Math.min(y1 - 1, splitPos));
                 const rPart = buildZoneBlock(x0, y0, x1, sy - 0.3, p, false, isVertical, roomList, pillarList, allGateAndCutRects, 0);
-                const fPart = buildZoneBlock(x0, sy + 0.3, x1, y1, floorP, true, isVertical, roomList, pillarList, allGateAndCutRects, rPart.nextRowIdx);
+                const fPart = buildZoneBlock(x0, sy + 0.3, x1, y1, floorP, true, isVertical, roomList, pillarList, allGateAndCutRects, 0, 'Н');
                 racks = [...rPart.racks, ...fPart.racks]; rowsMeta = [...rPart.rowsMeta, ...fPart.rowsMeta];
             }
         }
+
+        let floorZoneIdx = 0;
+        roomList.filter(rm => rm.storageType === 'floor').forEach(rm => {
+            const zFloorP = { ...floorP, aisleWidth: rm.zoneAst || floorP.aisleWidth };
+            const zRes = buildZoneBlock(rm.x + 0.2, rm.y + 0.2, rm.x + rm.w - 0.2, rm.y + rm.h - 0.2, zFloorP, true, isVertical, [], pillarList, allGateAndCutRects, floorZoneIdx, 'ЗН');
+            floorZoneIdx = zRes.nextRowIdx;
+            racks.push(...zRes.racks);
+        });
 
         let totalFrames = 0;
         const byRow = {};
         racks.forEach(r => {
             if (!r.isFloor) {
-                if (!byRow[r.rowIdx]) byRow[r.rowIdx] = [];
-                byRow[r.rowIdx].push(r.bayNum);
+                if (!byRow[r.rowKey]) byRow[r.rowKey] = [];
+                byRow[r.rowKey].push(r.bayNum);
             }
         });
         Object.values(byRow).forEach(nums => {
@@ -1261,22 +1096,28 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             }
         });
 
-        let totalBeams = 0, totalPallets = 0;
-        const allRowIds = new Set();
+        let totalBeams = 0, rackPallets = 0, floorPallets = 0, rackBaysCount = 0;
+        const rackRowIds = new Set();
         racks.forEach(r => {
-            allRowIds.add(r.rowKey);
             const baseP = r.isFloor ? floorP : (r.isMezzanine ? mezzP : p);
             const eff = getEffectiveBayProps(r, baseP);
-            if (!r.isFloor) {
+            const bayPal = eff.activeLevels * eff.palletsPerBay;
+            if (r.isFloor) {
+                floorPallets += bayPal;
+            } else {
+                rackRowIds.add(r.rowKey);
+                rackBaysCount++;
                 const beamLvls = Math.max(0, eff.levels - 1 - eff.tunnel);
                 totalBeams += beamLvls * 2;
+                rackPallets += bayPal;
             }
-            totalPallets += eff.activeLevels * eff.palletsPerBay;
         });
-        return { racks, rowsMeta, rowCount: allRowIds.size, totalBays: racks.length, totalFrames, totalBeams, totalPallets, cutRects };
+        return {
+            racks, rowsMeta, rowCount: rackRowIds.size, totalBays: rackBaysCount,
+            totalFrames, totalBeams, rackPallets, floorPallets, totalPallets: rackPallets + floorPallets, cutRects
+        };
     }
 
-    /* === ОБНОВЛЕНИЕ ВСЕХ РАСЧЁТОВ, ПЛОЩАДИ (+ AST) И БЮДЖЕТА (% ИЛИ ₽) === */
     function updatePlanner(skipHistory = false) {
         const whTitle = getWhTitle();
         document.title = `${whTitle} — Планировщик склада PRO`;
@@ -1285,7 +1126,8 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         const p = {
             aisleStart: parseFloat(document.getElementById('aisleStart').value) || 0,
             aisleEnd: parseFloat(document.getElementById('aisleEnd').value) || 0,
-            wallClearance: parseFloat(document.getElementById('wallClearance').value) || 0,
+            aisleTop: parseFloat(document.getElementById('aisleTop').value) || 0,
+            aisleBottom: parseFloat(document.getElementById('aisleBottom').value) || 0,
             wallHeight: parseFloat(document.getElementById('wallHeight').value) || 8,
             rackDepth: parseFloat(document.getElementById('rackDepth').value) || 1.1,
             bayLength: parseFloat(document.getElementById('bayLength').value) || 2.7,
@@ -1295,6 +1137,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             palletsPerBay: parseInt(document.getElementById('palletsPerBay').value) || 1,
             gridStep: parseInt(document.getElementById('gridStep').value) || 0,
             fillRate: parseInt(document.getElementById('fillRate').value) || 0,
+            showRowBadges: document.getElementById('showRowBadges').checked,
             showLabels: document.getElementById('showLabels').checked,
             showWalls3d: document.getElementById('showWalls3d').checked,
             showRowGaps: document.getElementById('showRowGaps').checked
@@ -1336,9 +1179,8 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             const isVert = active.racks[0].rotated;
             const rowGroups = {};
             active.racks.forEach(r => {
-                if (!rowGroups[r.rowKey]) {
-                    rowGroups[r.rowKey] = { minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h };
-                } else {
+                if (!rowGroups[r.rowKey]) rowGroups[r.rowKey] = { minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h };
+                else {
                     const g = rowGroups[r.rowKey];
                     g.minX = Math.min(g.minX, r.x); g.maxX = Math.max(g.maxX, r.x + r.w);
                     g.minY = Math.min(g.minY, r.y); g.maxY = Math.max(g.maxY, r.y + r.h);
@@ -1349,9 +1191,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
                 const cur = rowList[i], nxt = rowList[i + 1];
                 const gap = isVert ? (nxt.minX - cur.maxX) : (nxt.minY - cur.maxY);
                 if (gap > 0.5) {
-                    const span = isVert
-                        ? Math.max(0, Math.min(cur.maxY, nxt.maxY) - Math.max(cur.minY, nxt.minY))
-                        : Math.max(0, Math.min(cur.maxX, nxt.maxX) - Math.max(cur.minX, nxt.minX));
+                    const span = isVert ? Math.max(0, Math.min(cur.maxY, nxt.maxY) - Math.max(cur.minY, nxt.minY)) : Math.max(0, Math.min(cur.maxX, nxt.maxX) - Math.max(cur.minX, nxt.minX));
                     astArea += gap * span;
                 }
             }
@@ -1377,6 +1217,9 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         document.getElementById('rulerCount').textContent = rulers.length;
         document.getElementById('statRowsBays').textContent = `${active.rowCount} / ${active.totalBays}`;
         document.getElementById('statFramesBeams').textContent = `${active.totalFrames} шт / ${active.totalBeams} шт`;
+        document.getElementById('statRackPallets').textContent = `${active.rackPallets.toLocaleString('ru-RU')} паллет`;
+        document.getElementById('statFloorPallets').textContent = `${active.floorPallets.toLocaleString('ru-RU')} паллет`;
+
         const palletVolume = parseFloat(document.getElementById('palletVolume').value) || 0;
         const totalVolumeM3 = Number((active.totalPallets * palletVolume).toFixed(1));
         document.getElementById('statVolumeM3').textContent = `${totalVolumeM3.toLocaleString('ru-RU')} м³`;
@@ -1392,7 +1235,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         if (!skipHistory) pushHistory();
         if (currentView === '2d') draw2D(); else draw3D();
     }
-    /* === ФУНКЦИИ ПОДВАЛА: ЭКСПОРТ PNG === */
+
     function exportPNG() {
         if (!lastState) return;
         const savedCam = { ...cam2d };
@@ -1400,28 +1243,25 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         const srcCanvas = currentView === '2d' ? c2d : tRenderer.domElement;
         const headerH = 46;
         const outCanvas = document.createElement('canvas');
-        outCanvas.width = Math.max(srcCanvas.width, 720);
+        outCanvas.width = Math.max(srcCanvas.width, 780);
         outCanvas.height = srcCanvas.height + headerH;
         const octx = outCanvas.getContext('2d');
 
         octx.fillStyle = currentView === '2d' ? '#ffffff' : '#dbeafe';
         octx.fillRect(0, 0, outCanvas.width, outCanvas.height);
-
         octx.fillStyle = '#0f172a';
         octx.fillRect(0, 0, outCanvas.width, headerH);
         octx.fillStyle = '#ffffff';
-        octx.font = 'bold 13px system-ui, sans-serif';
+        octx.font = 'bold 12px system-ui, sans-serif';
         octx.textAlign = 'left';
         octx.textBaseline = 'middle';
         const modeTitle = currentView === '2d' ? '2D ПЛАН' : '3D ВИД';
         octx.fillText(
-            `${lastState.whTitle} (${modeTitle}) — ${lastState.whLength}×${lastState.whWidth}×${lastState.p.wallHeight} м | Рядов: ${lastState.active.rowCount} | Секций: ${lastState.active.totalBays} | Вместимость: ${lastState.active.totalPallets.toLocaleString('ru-RU')} паллет`,
+            `${lastState.whTitle} (${modeTitle}) — ${lastState.whLength}×${lastState.whWidth}×${lastState.p.wallHeight} м | Стеллажи: ${lastState.active.rackPallets} п/м | Напольное: ${lastState.active.floorPallets} п/м | Всего: ${lastState.active.totalPallets} паллет`,
             14, headerH / 2
         );
-
         const offsetX = Math.floor((outCanvas.width - srcCanvas.width) / 2);
         octx.drawImage(srcCanvas, offsetX, headerH);
-
         if (currentView === '2d') { Object.assign(cam2d, savedCam); draw2D(); }
 
         const safeName = getSafeFileName(lastState.whTitle);
@@ -1431,165 +1271,19 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         link.click();
     }
 
-    /* === ФУНКЦИИ ПОДВАЛА: АВТОНОМНЫЙ ЭКСПОРТ В PDF === */
-    function exportPDF() {
-        if (!lastState) return;
-        const prevView = currentView;
-        const savedCam = { ...cam2d };
-
-        cam2d.zoom = 1.0; cam2d.panX = 0; cam2d.panY = 0;
-        draw2D();
-        const img2d = c2d.toDataURL('image/png');
-        Object.assign(cam2d, savedCam);
-
-        if (!tRenderer) initThreeJS();
-        draw3D();
-        tRenderer.render(tScene, tCamera);
-        const img3d = tRenderer.domElement.toDataURL('image/png');
-
-        if (prevView === '2d') { c2d.style.display = 'block'; view3dEl.style.display = 'none'; draw2D(); }
-        else { c2d.style.display = 'none'; view3dEl.style.display = 'block'; draw3D(); }
-
-        const { whTitle, whLength, whWidth, p, active, rooms, pillars, gates, effPct, density, effPctAst, densityAst, totalBudget, installCost, installMode, installVal } = lastState;
-
-        const safeTitle = whTitle.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        const rackH = (p.levels * p.levelHeight).toFixed(2);
-        const rowStats = {};
-        active.racks.forEach(r => { rowStats[r.rowCode] = (rowStats[r.rowCode] || 0) + 1; });
-
-        const rowsHtml = Object.entries(rowStats).map(([code, cnt]) =>
-            `<tr><td>${code}</td><td>${cnt} шт</td><td>${(cnt * p.levels * p.palletsPerBay).toLocaleString('ru-RU')} п/м</td></tr>`
-        ).join('');
-
-        const roomsHtml = rooms.length
-            ? rooms.map(r => `<tr><td>${r.name}</td><td>${r.x}; ${r.y} м</td><td>${r.w} × ${r.h} м</td></tr>`).join('')
-            : '<tr><td colspan="3">Нет дополнительных зон</td></tr>';
-
-        const wallNames = { top: 'Верхняя (Y=0)', bottom: 'Нижняя (Y=max)', left: 'Левая (X=0)', right: 'Правая (X=max)' };
-        const gatesHtml = gates.length
-            ? gates.map((g, i) => `<tr><td>Ворота №${i + 1} (${wallNames[g.wall]})</td><td>${g.pos} м</td><td>шир. ${g.w} м (буфер ${g.clear} м)</td></tr>`).join('')
-            : '<tr><td colspan="3">Ворота не заданы</td></tr>';
-
-        const installStr = installMode === 'pct'
-            ? `${Math.round(installCost).toLocaleString('ru-RU')} ₽ (${installVal}%)`
-            : `${Math.round(installCost).toLocaleString('ru-RU')} ₽ (фикс.)`;
-
-        const printWin = window.open('', '_blank');
-        if (!printWin) {
-            alert('Разрешите всплывающие окна для этого сайта в адресной строке браузера, чтобы открыть PDF.');
-            return;
-        }
-        const doc = printWin.document;
-        doc.open();
-        doc.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8">
-        <title>${safeTitle} — Спецификация и чертежи</title>
-        <style>
-            * { box-sizing: border-box; }
-            body { font-family: Arial, sans-serif; color: #0f172a; margin: 0; padding: 10px; font-size: 10.5px; background: #fff; }
-            h1 { font-size: 16px; margin: 0 0 3px 0; }
-            .sub { color: #475569; margin-bottom: 8px; font-size: 10.5px; }
-            .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-            .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px; text-align: center; }
-            .box img { max-width: 100%; max-height: 230px; object-fit: contain; display: block; margin: 0 auto; }
-            .box-title { font-weight: 700; margin-bottom: 4px; font-size: 10.5px; }
-            .tables { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; align-items: start; }
-            table { width: 100%; border-collapse: collapse; margin-bottom: 7px; }
-            th, td { border: 1px solid #cbd5e1; padding: 3px 5px; text-align: left; font-size: 9.8px; }
-            th { background: #f1f5f9; }
-            @media print {
-                @page { size: A4 landscape; margin: 7mm; }
-                body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            }
-        </style></head><body>
-        <h1>${safeTitle} — Планировка и спецификация (${whLength} × ${whWidth} × ${p.wallHeight} м)</h1>
-        <div class="sub">Дата: ${new Date().toLocaleDateString('ru-RU')} | Вместимость: <b>${active.totalPallets.toLocaleString('ru-RU')} п/м</b> | Площадь (+Ast): <b>${effPctAst}% (${densityAst} п/м²)</b> | Бюджет: <b>${totalBudget.toLocaleString('ru-RU')} ₽</b></div>
-        <div class="plans">
-            <div class="box"><div class="box-title">2D План расстановки с размерами</div><img src="${img2d}"></div>
-            <div class="box"><div class="box-title">3D Визуализация с размерами на полу (заполнение ${p.fillRate}%)</div><img src="${img3d}"></div>
-        </div>
-        <div class="tables">
-            <div>
-                <table>
-                    <tr><th colspan="2">Спецификация стеллажного оборудования и экономика</th></tr>
-                    <tr><td>Наименование объекта</td><td><b>${safeTitle}</b></td></tr>
-                    <tr><td>Габариты помещения (Д × Ш × В)</td><td><b>${whLength} × ${whWidth} × ${p.wallHeight} м (${(whLength * whWidth).toLocaleString('ru-RU')} м²)</b></td></tr>
-                    <tr><td>Количество рядов / секций</td><td><b>${active.rowCount} рядов / ${active.totalBays} секций</b></td></tr>
-                    <tr><td>Рама вертикальная (высота ${rackH} м, глубина ${p.rackDepth} м)</td><td><b>${active.totalFrames} шт</b></td></tr>
-                    <tr><td>Траверса горизонтальная (длина ${p.bayLength} м)</td><td><b>${active.totalBeams} шт</b></td></tr>
-                    <tr><td>Ярусов хранения / Паллет в секции</td><td><b>${p.levels} яр. / ${p.palletsPerBay} шт</b></td></tr>
-                    <tr><td>Рабочий проход (Ast) / Торцевые проезды</td><td><b>${p.aisleWidth} м / ${p.aisleStart} м и ${p.aisleEnd} м</b></td></tr>
-                    <tr><td>Несущие колонны (0.6 × 0.6 м) / Ворота</td><td><b>${pillars.length} шт / ${gates.length} шт</b></td></tr>
-                    <tr><td>Полезная площадь / Плотность (чистая)</td><td><b>${effPct}% / ${density} паллет/м²</b></td></tr>
-                    <tr><td>Площадь / Плотность с учётом Ast (+ Ast)</td><td><b>${effPctAst}% / ${densityAst} паллет/м²</b></td></tr>
-                    <tr><td>В том числе монтаж</td><td><b>${installStr}</b></td></tr>
-                    <tr><td>Средний объём на паллете / Общий объём хранения</td><td><b>${lastState.palletVolume} м³ / ${lastState.totalVolumeM3.toLocaleString('ru-RU')} м³</b></td></tr>
-                    <tr><td>Итоговая вместимость / Ориентировочный бюджет</td><td><b>${active.totalPallets.toLocaleString('ru-RU')} паллет / ${totalBudget.toLocaleString('ru-RU')} ₽</b></td></tr>
-                </table>
-                <table>
-                    <tr><th>Доковые ворота</th><th>Позиция</th><th>Параметры</th></tr>
-                    ${gatesHtml}
-                </table>
-            </div>
-            <div>
-                <table>
-                    <tr><th>Дополнительные зоны</th><th>Координаты</th><th>Габариты</th></tr>
-                    ${roomsHtml}
-                </table>
-                <table>
-                    <tr><th>Ряд</th><th>Секций</th><th>Вместимость</th></tr>
-                    ${rowsHtml}
-                </table>
-            </div>
-        </div>
-        </body></html>`);
-        doc.close();
-
-        const oldTitle = document.title;
-        document.title = `${getSafeFileName(whTitle)}_spec_${whLength}x${whWidth}`;
-
-        setTimeout(() => {
-            printWin.focus();
-            printWin.print();
-            document.title = oldTitle;
-        }, 250);
-    }
-    /* === ФУНКЦИИ ПОДВАЛА: СОХРАНЕНИЕ И ЗАГРУЗКА JSON === */
     function exportJSON() {
         const whTitle = getWhTitle();
         const data = {
-            version: 6, whTitle, racksEnabled,
-            inputs: {
-                whTitle: document.getElementById('whTitle').value,
-                whLength: document.getElementById('whLength').value,
-                whWidth: document.getElementById('whWidth').value,
-                wallHeight: document.getElementById('wallHeight').value,
-                aisleStart: document.getElementById('aisleStart').value,
-                aisleEnd: document.getElementById('aisleEnd').value,
-                wallClearance: document.getElementById('wallClearance').value,
-                palletPreset: document.getElementById('palletPreset').value,
-                techPreset: document.getElementById('techPreset').value,
-                rackDepth: document.getElementById('rackDepth').value,
-                bayLength: document.getElementById('bayLength').value,
-                aisleWidth: document.getElementById('aisleWidth').value,
-                levels: document.getElementById('levels').value,
-                levelHeight: document.getElementById('levelHeight').value,
-                palletsPerBay: document.getElementById('palletsPerBay').value,
-                orientation: document.getElementById('orientation').value,
-                colStepX: document.getElementById('colStepX').value,
-                colStepY: document.getElementById('colStepY').value,
-                gridStep: document.getElementById('gridStep').value,
-                fillRate: document.getElementById('fillRate').value,
-                priceFrame: document.getElementById('priceFrame').value,
-                priceBeam: document.getElementById('priceBeam').value,
-                installMode: document.getElementById('installMode').value,
-                installVal: document.getElementById('installVal').value,
-                showLabels: document.getElementById('showLabels').checked,
-                showWalls3d: document.getElementById('showWalls3d').checked,
-                showRowGaps: document.getElementById('showRowGaps').checked
-            },
-            rooms, pillars, gates, rulers, rowShifts,
+            version: 7, whTitle, racksEnabled,
+            inputs: {},
+            rooms, pillars, gates, rulers, rowShifts, rackOverrides,
             deletedKeys: Array.from(deletedKeys)
         };
+        document.querySelectorAll('input, select').forEach(el => {
+            if (el.id && !skipAutoBind.includes(el.id)) {
+                data.inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value;
+            }
+        });
         const safeName = getSafeFileName(whTitle);
         const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
         const link = document.createElement('a');
@@ -1620,6 +1314,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
                 if (Array.isArray(data.gates)) gates = data.gates;
                 if (Array.isArray(data.rulers)) rulers = data.rulers;
                 if (data.rowShifts && typeof data.rowShifts === 'object') rowShifts = data.rowShifts;
+                if (data.rackOverrides && typeof data.rackOverrides === 'object') rackOverrides = data.rackOverrides;
                 if (Array.isArray(data.deletedKeys)) deletedKeys = new Set(data.deletedKeys);
                 renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
             } catch (err) {
@@ -1630,7 +1325,6 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         reader.readAsText(file);
     }
 
-    /* === ФУНКЦИИ ПОДВАЛА: ЭКСПОРТ В CSV (Защита строк от преобразования в дату в Excel) === */
     function exportCSV() {
         if (!lastState) return;
         const { whTitle, whLength, whWidth, p, active, rooms, pillars, gates, effPct, density, effPctAst, densityAst, totalBudget, installCost, installMode, installVal } = lastState;
@@ -1647,35 +1341,37 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             ['Плотность хранения (чистая)', density, 'паллет/м²'],
             ['Полезная площадь с учётом Ast (+ Ast)', effPctAst, '%'],
             ['Плотность хранения с учётом Ast (+ Ast)', densityAst, 'паллет/м²'],
-            ['Количество рядов', active.rowCount, 'шт'],
-            ['Количество секций', active.totalBays, 'шт'],
+            ['Количество рядов (стеллажи)', active.rowCount, 'шт'],
+            ['Количество секций (стеллажи)', active.totalBays, 'шт'],
             ['Рама вертикальная (стойка в сборе)', active.totalFrames, 'шт'],
             ['Высота рамы расчетная', rackH, 'м'],
             ['Глубина рамы', p.rackDepth, 'м'],
             ['Траверса (балка горизонтальная)', active.totalBeams, 'шт'],
             ['Длина траверсы', p.bayLength, 'м'],
             ['Количество ярусов хранения (вкл. пол)', p.levels, 'ярус'],
-            ['Всего паллетомест', active.totalPallets, 'п/м'],
+            ['Стеллажное хранение', active.rackPallets, 'п/м'],
+            ['Напольное хранение', active.floorPallets, 'п/м'],
+            ['Всего паллетомест (общая вместимость)', active.totalPallets, 'п/м'],
             ['Средний объём на паллете', lastState.palletVolume, 'м³'],
             ['Общий объём хранения склада', lastState.totalVolumeM3, 'м³'],
             ['Стоимость монтажа', Math.round(installCost), installMode === 'pct' ? `руб. (${installVal}%)` : 'руб. (фикс.)'],
             ['Ориентировочный бюджет проекта', totalBudget, 'руб.'],
-            ['Несущие колонны (0.6x0.6 м)', pillars.length, 'шт'],
+            ['Несущие колонны', pillars.length, 'шт'],
             ['Доковые ворота', gates.length, 'шт'],
             [],
             ['Доковые ворота', 'Стена', 'Позиция / Ширина / Буфер'],
             ...gates.map((g, i) => [`Ворота №${i + 1}`, g.wall, txt(`${g.pos} м / ${g.w} м / ${g.clear} м`)]),
             [],
             ['Несущие колонны', 'Координаты (X;Y)', 'Размер'],
-            ...pillars.map((pl, i) => [`Колонна №${i + 1}`, txt(`${pl.x}; ${pl.y}`), txt('0.6 x 0.6 м')]),
+            ...pillars.map((pl, i) => [`Колонна №${i + 1}`, txt(`${pl.x}; ${pl.y}`), txt(`${pl.w} x ${pl.h} м`)]),
             [],
-            ['Дополнительные помещения', 'Координаты (X;Y)', 'Размеры (Д x Ш)'],
+            ['Дополнительные помещения и здания', 'Координаты (X;Y)', 'Размеры (Д x Ш)'],
             ...rooms.map(r => [r.name, txt(`${r.x}; ${r.y}`), txt(`${r.w} x ${r.h} м`)]),
             [],
-            ['Детализация по рядам', 'Кол-во секций', 'Паллетомест в ряду']
+            ['Детализация по стеллажным рядам', 'Кол-во секций', 'Паллетомест в ряду']
         ];
         const rowStats = {};
-        active.racks.forEach(r => { rowStats[r.rowCode] = (rowStats[r.rowCode] || 0) + 1; });
+        active.racks.forEach(r => { if (!r.isFloor) rowStats[r.rowCode] = (rowStats[r.rowCode] || 0) + 1; });
         Object.entries(rowStats).forEach(([code, cnt]) => { lines.push([code, cnt, cnt * p.levels * p.palletsPerBay]); });
 
         const safeName = getSafeFileName(whTitle);
@@ -1686,228 +1382,10 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         link.download = `${safeName}_spec_${whLength}x${whWidth}.csv`;
         link.click();
     }
-    /* === ИНТЕРАКТИВ 2D-ХОЛСТА === */
-    const c2d = document.getElementById('canvas2d');
-    let dragMode = null, dragItem = null, dragOffset = { x: 0, y: 0 }, mouseDownPos = null, didMove = false;
-
-    c2d.addEventListener('wheel', e => {
-        if (!lastState || currentView !== '2d') return;
-        e.preventDefault();
-        const rect = c2d.getBoundingClientRect();
-        const cx = e.clientX - rect.left;
-        const cy = e.clientY - rect.top;
-        const worldX = (cx - view2d.ox) / view2d.scale;
-        const worldY = (cy - view2d.oy) / view2d.scale;
-
-        const factor = e.deltaY > 0 ? 0.88 : 1.14;
-        const newZoom = Math.max(0.5, Math.min(8.0, cam2d.zoom * factor));
-        const newScale = view2d.baseScale * newZoom;
-
-        cam2d.panX = cx - view2d.pad - worldX * newScale;
-        cam2d.panY = cy - view2d.pad - worldY * newScale;
-        cam2d.zoom = newZoom;
-        draw2D();
-    }, { passive: false });
-
-    c2d.addEventListener('dblclick', e => {
-        if (currentView !== '2d' || rulerMode || !lastState) return;
-        const rect = c2d.getBoundingClientRect();
-        const mx = (e.clientX - rect.left - view2d.ox) / view2d.scale;
-        const my = (e.clientY - rect.top - view2d.oy) / view2d.scale;
-        for (const r of lastState.active.racks) {
-            if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
-                openSecInspector(r);
-                return;
+                const baseMinY = Math.min(...rowRacks.map(r => r.y - prev.y)), baseMaxY = Math.max(...rowRacks.map(r => r.y + r.h - prev.y));
+                sx = Number((Math.round(Math.max(-baseMinX, Math.min(lastState.whLength - baseMaxX, sx)) * 10) / 10).toFixed(1));
+                sy = Number((Math.round(Math.max(-baseMinY, Math.min(lastState.whWidth - baseMaxY, sy)) * 10) / 10).toFixed(1));
             }
-        }
-        resetZoom2D();
-    });
-
-    function getSnapped2DCoords(e) {
-        const rect = c2d.getBoundingClientRect();
-        let mx = (e.clientX - rect.left - view2d.ox) / view2d.scale;
-        let my = (e.clientY - rect.top - view2d.oy) / view2d.scale;
-        mx = Math.max(0, Math.min(lastState.whLength, Number((Math.round(mx * 10) / 10).toFixed(1))));
-        my = Math.max(0, Math.min(lastState.whWidth, Number((Math.round(my * 10) / 10).toFixed(1))));
-        if (rulerStart && e.shiftKey) {
-            if (Math.abs(mx - rulerStart.x) >= Math.abs(my - rulerStart.y)) my = rulerStart.y;
-            else mx = rulerStart.x;
-        }
-        return { x: mx, y: my };
-    }
-
-    function distToSegment(px, py, x1, y1, x2, y2) {
-        const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
-        if (l2 === 0) return Math.hypot(px - x1, py - y1);
-        let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
-        t = Math.max(0, Math.min(1, t));
-        return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
-    }
-
-    c2d.addEventListener('contextmenu', e => {
-        e.preventDefault();
-        if (!lastState) return;
-        const rect = c2d.getBoundingClientRect();
-        const mx = (e.clientX - rect.left - view2d.ox) / view2d.scale;
-        const my = (e.clientY - rect.top - view2d.oy) / view2d.scale;
-
-        if (rulerStart) { rulerStart = null; rulerHover = null; draw2D(); return; }
-
-        const hitTol = Math.max(0.35, 8 / view2d.scale);
-        for (let i = rulers.length - 1; i >= 0; i--) {
-            const rl = rulers[i];
-            if (distToSegment(mx, my, rl.x1, rl.y1, rl.x2, rl.y2) <= hitTol) { rulers.splice(i, 1); updatePlanner(); return; }
-        }
-        for (let i = gates.length - 1; i >= 0; i--) {
-            const gr = getGateRect(gates[i], lastState.whLength, lastState.whWidth);
-            if (mx >= gr.x - 0.3 && mx <= gr.x + gr.w + 0.3 && my >= gr.y - 0.3 && my <= gr.y + gr.h + 0.3) { removeGate(gates[i].id); return; }
-        }
-        for (let i = pillars.length - 1; i >= 0; i--) {
-            const pl = pillars[i];
-            if (mx >= pl.x && mx <= pl.x + pl.w && my >= pl.y && my <= pl.y + pl.h) { removePillar(pl.id); return; }
-        }
-        for (let i = rooms.length - 1; i >= 0; i--) {
-            const rm = rooms[i];
-            if (mx >= rm.x && mx <= rm.x + rm.w && my >= rm.y && my <= rm.y + rm.h) { removeRoom(rm.id); return; }
-        }
-                for (const r of lastState.active.racks) {
-            if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
-                openSecInspector(r);
-                return;
-            }
-        }
-    });
-
-    c2d.addEventListener('mousedown', e => {
-        if (!lastState) return;
-        if (e.button === 1) {
-            e.preventDefault();
-            cam2d.panning = true; cam2d.lx = e.clientX; cam2d.ly = e.clientY;
-            c2d.style.cursor = 'grabbing';
-            return;
-        }
-        if (e.button !== 0) return;
-
-        if (rulerMode) {
-            const pt = getSnapped2DCoords(e);
-            if (!rulerStart) { rulerStart = pt; rulerHover = pt; draw2D(); }
-            else {
-                if (Math.hypot(pt.x - rulerStart.x, pt.y - rulerStart.y) >= 0.05) {
-                    rulers.push({ id: Date.now(), x1: rulerStart.x, y1: rulerStart.y, x2: pt.x, y2: pt.y });
-                }
-                rulerStart = null; rulerHover = null; updatePlanner();
-            }
-            return;
-        }
-
-        const rect = c2d.getBoundingClientRect();
-        const mx = (e.clientX - rect.left - view2d.ox) / view2d.scale;
-        const my = (e.clientY - rect.top - view2d.oy) / view2d.scale;
-        mouseDownPos = { x: e.clientX, y: e.clientY };
-        didMove = false;
-
-        const handleTol = Math.max(0.35, 9 / view2d.scale);
-        for (let i = rooms.length - 1; i >= 0; i--) {
-            const rm = rooms[i];
-            if (Math.abs(mx - (rm.x + rm.w)) <= handleTol && Math.abs(my - (rm.y + rm.h)) <= handleTol) {
-                dragMode = 'room-resize'; dragItem = rm; c2d.style.cursor = 'nwse-resize'; return;
-            }
-        }
-
-        const padHit = Math.max(0.15, 4 / view2d.scale);
-        for (let i = pillars.length - 1; i >= 0; i--) {
-            const pl = pillars[i];
-            if (mx >= pl.x - padHit && mx <= pl.x + pl.w + padHit && my >= pl.y - padHit && my <= pl.y + pl.h + padHit) {
-                dragMode = 'pillar'; dragItem = pl; dragOffset = { x: mx - pl.x, y: my - pl.y }; c2d.style.cursor = 'move'; return;
-            }
-        }
-
-        const gateTol = Math.max(0.35, 8 / view2d.scale);
-        for (let i = gates.length - 1; i >= 0; i--) {
-            const g = gates[i];
-            const gr = getGateRect(g, lastState.whLength, lastState.whWidth);
-            if (mx >= gr.x - gateTol && mx <= gr.x + gr.w + gateTol && my >= gr.y - gateTol && my <= gr.y + gr.h + gateTol) {
-                dragMode = 'gate'; dragItem = g;
-                const along = (g.wall === 'top' || g.wall === 'bottom') ? mx : my;
-                dragOffset = { x: along - g.pos, y: 0 };
-                c2d.style.cursor = (g.wall === 'top' || g.wall === 'bottom') ? 'ew-resize' : 'ns-resize';
-                return;
-            }
-        }
-
-        for (const r of lastState.active.racks) {
-            if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
-                dragMode = 'row'; dragItem = r;
-                const curShift = rowShifts[r.rowKey] || { x: 0, y: 0 };
-                dragOffset = { x: mx - curShift.x, y: my - curShift.y }; c2d.style.cursor = 'move'; draw2D(); return;
-            }
-        }
-
-        for (let i = rooms.length - 1; i >= 0; i--) {
-            const rm = rooms[i];
-            if (mx >= rm.x && mx <= rm.x + rm.w && my >= rm.y && my <= rm.y + rm.h) {
-                dragMode = 'room'; dragItem = rm; dragOffset = { x: mx - rm.x, y: my - rm.y }; c2d.style.cursor = 'move'; return;
-            }
-        }
-    });
-    /* === ПЕРЕМЕЩЕНИЕ ВОРОТ, ОБЪЕКТОВ И ИЗМЕНЕНИЕ РАЗМЕРА В 2D === */
-    window.addEventListener('mousemove', e => {
-        if (!lastState) return;
-        if (cam2d.panning && currentView === '2d') {
-            cam2d.panX += e.clientX - cam2d.lx;
-            cam2d.panY += e.clientY - cam2d.ly;
-            cam2d.lx = e.clientX; cam2d.ly = e.clientY;
-            draw2D();
-            return;
-        }
-        if (rulerMode && currentView === '2d' && rulerStart) { rulerHover = getSnapped2DCoords(e); draw2D(); return; }
-        if (!dragMode) return;
-        if (mouseDownPos && Math.hypot(e.clientX - mouseDownPos.x, e.clientY - mouseDownPos.y) >= 4) didMove = true;
-        if (!didMove) return;
-
-        const rect = c2d.getBoundingClientRect();
-        const mx = (e.clientX - rect.left - view2d.ox) / view2d.scale;
-        const my = (e.clientY - rect.top - view2d.oy) / view2d.scale;
-
-        if (dragMode === 'gate') {
-            const isHorizWall = (dragItem.wall === 'top' || dragItem.wall === 'bottom');
-            const wallLen = isHorizWall ? lastState.whLength : lastState.whWidth;
-            const along = isHorizWall ? mx : my;
-            let nPos = Math.max(0, Math.min(wallLen - dragItem.w, Number((Math.round((along - dragOffset.x) * 2) / 2).toFixed(1))));
-            if (nPos !== dragItem.pos) {
-                dragItem.pos = nPos;
-                renderGatesList();
-                updatePlanner(true);
-            }
-        } else if (dragMode === 'room-resize') {
-            let nw = Math.max(1.0, Math.min(lastState.whLength - dragItem.x, Math.round((mx - dragItem.x) * 2) / 2));
-            let nh = Math.max(1.0, Math.min(lastState.whWidth - dragItem.y, Math.round((my - dragItem.y) * 2) / 2));
-            if (nw !== dragItem.w || nh !== dragItem.h) {
-                dragItem.w = nw; dragItem.h = nh;
-                renderRoomsList(); updatePlanner(true);
-            }
-        } else if (dragMode === 'pillar') {
-            let nx = Math.max(0, Math.min(lastState.whLength - dragItem.w, Number((Math.round((mx - dragOffset.x) * 10) / 10).toFixed(1))));
-            let ny = Math.max(0, Math.min(lastState.whWidth - dragItem.h, Number((Math.round((my - dragOffset.y) * 10) / 10).toFixed(1))));
-            if (nx !== dragItem.x || ny !== dragItem.y) { dragItem.x = nx; dragItem.y = ny; renderPillarsList(); updatePlanner(true); }
-        } else if (dragMode === 'row') {
-            let sx = Number((Math.round((mx - dragOffset.x) * 10) / 10).toFixed(1));
-            let sy = Number((Math.round((my - dragOffset.y) * 10) / 10).toFixed(1));
-            const prev = rowShifts[dragItem.rowKey] || { x: 0, y: 0 };
-
-            const rowRacks = lastState.active.racks.filter(r => r.rowKey === dragItem.rowKey);
-            if (rowRacks.length > 0) {
-                const baseMinX = Math.min(...rowRacks.map(r => r.x - prev.x));
-                const baseMaxX = Math.max(...rowRacks.map(r => r.x + r.w - prev.x));
-                const baseMinY = Math.min(...rowRacks.map(r => r.y - prev.y));
-                const baseMaxY = Math.max(...rowRacks.map(r => r.y + r.h - prev.y));
-
-                sx = Math.max(-baseMinX, Math.min(lastState.whLength - baseMaxX, sx));
-                sy = Math.max(-baseMinY, Math.min(lastState.whWidth - baseMaxY, sy));
-                sx = Number((Math.round(sx * 10) / 10).toFixed(1));
-                sy = Number((Math.round(sy * 10) / 10).toFixed(1));
-            }
-
             if (sx !== prev.x || sy !== prev.y) {
                 if (sx === 0 && sy === 0) delete rowShifts[dragItem.rowKey];
                 else rowShifts[dragItem.rowKey] = { x: sx, y: sy };
@@ -1921,11 +1399,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
     });
 
     window.addEventListener('mouseup', () => {
-        if (cam2d.panning) {
-            cam2d.panning = false;
-            c2d.style.cursor = rulerMode ? 'crosshair' : 'default';
-            return;
-        }
+        if (cam2d.panning) { cam2d.panning = false; c2d.style.cursor = rulerMode ? 'crosshair' : 'default'; return; }
         const wasRow = dragMode === 'row';
         if (wasRow && !didMove && dragItem) {
             deletedKeys.add(dragItem.key);
@@ -1940,7 +1414,6 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         if (wasRow && currentView === '2d') draw2D();
     });
 
-    /* === ОТРИСОВКА РАЗМЕРНЫХ ВЫНОСОК В 2D === */
     function drawDimBadge(ctx, x1, y1, x2, y2, meters, isHorizontal, strokeCol, borderCol, textCol) {
         if (meters <= 0.01) return;
         const label = `${Number(meters.toFixed(2))} м`;
@@ -1972,7 +1445,6 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         ctx.fillText(label, midX, midY);
     }
 
-    /* === ОТРИСОВКА ЛИНЕЕК ПОЛЬЗОВАТЕЛЯ В 2D === */
     function drawUserRulers2D(ctx, ox, oy, scale) {
         const list = [...rulers];
         if (rulerStart && rulerHover) {
@@ -2019,10 +1491,9 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         });
         ctx.restore();
     }
-    /* === ОТРИСОВКА АВТО-РАЗМЕРОВ МЕЖДУ РЯДАМИ, СТЕНАМИ И ЗОНАМИ В 2D === */
+
     function drawRowGaps2D(ctx, racks, rooms, whLength, whWidth, ox, oy, scale) {
         if (racks.length === 0) return;
-
         ctx.save();
         ctx.font = 'bold 10px sans-serif';
         ctx.textAlign = 'center';
@@ -2041,73 +1512,10 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         drawDimBadge(ctx, ox + (topR.x + topR.w / 2) * scale, oy, ox + (topR.x + topR.w / 2) * scale, oy + topR.y * scale, topR.y, false, '#0284c7', '#7dd3fc', '#0369a1');
         drawDimBadge(ctx, ox + (botR.x + botR.w / 2) * scale, oy + (botR.y + botR.h) * scale, ox + (botR.x + botR.w / 2) * scale, oy + whWidth * scale, whWidth - (botR.y + botR.h), false, '#0284c7', '#7dd3fc', '#0369a1');
 
-        rooms.forEach(rm => {
-            let best = null;
-            racks.forEach(r => {
-                const dx = Math.max(0, rm.x - (r.x + r.w), r.x - (rm.x + rm.w));
-                const dy = Math.max(0, rm.y - (r.y + r.h), r.y - (rm.y + rm.h));
-                const dist = Math.hypot(dx, dy);
-
-                let rx, cx, ry, cy;
-                if (rm.x + rm.w <= r.x) { rx = rm.x + rm.w; cx = r.x; }
-                else if (r.x + r.w <= rm.x) { rx = rm.x; cx = r.x + r.w; }
-                else {
-                    const oxMid = (Math.max(rm.x, r.x) + Math.min(rm.x + rm.w, r.x + r.w)) / 2;
-                    rx = oxMid; cx = oxMid;
-                }
-
-                if (rm.y + rm.h <= r.y) { ry = rm.y + rm.h; cy = r.y; }
-                else if (r.y + r.h <= rm.y) { ry = rm.y; cy = r.y + r.h; }
-                else {
-                    const oyMid = (Math.max(rm.y, r.y) + Math.min(rm.y + rm.h, r.y + r.h)) / 2;
-                    ry = oyMid; cy = oyMid;
-                }
-
-                if (!best || dist < best.dist) best = { dist, rx, ry, cx, cy };
-            });
-
-            if (best) {
-                const x1 = ox + best.rx * scale, y1 = oy + best.ry * scale;
-                const x2 = ox + best.cx * scale, y2 = oy + best.cy * scale;
-                const label = `${Number(best.dist.toFixed(2))} м`;
-                const tw = ctx.measureText(label).width + 6;
-                const th = 14;
-                const midX = (x1 + x2) / 2;
-                const midY = (y1 + y2) / 2 - (best.dist < 0.8 ? 14 : 0);
-
-                ctx.strokeStyle = '#16a34a';
-                ctx.lineWidth = 1.5;
-                ctx.beginPath();
-                ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
-                if (best.dist < 0.8) { ctx.moveTo((x1 + x2) / 2, (y1 + y2) / 2); ctx.lineTo(midX, midY); }
-                ctx.stroke();
-
-                ctx.fillStyle = '#16a34a';
-                ctx.beginPath();
-                ctx.arc(x1, y1, 3, 0, Math.PI * 2);
-                ctx.arc(x2, y2, 3, 0, Math.PI * 2);
-                ctx.fill();
-
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
-                ctx.fillRect(midX - tw / 2, midY - th / 2, tw, th);
-                ctx.strokeStyle = '#16a34a';
-                ctx.lineWidth = 1;
-                ctx.strokeRect(midX - tw / 2, midY - th / 2, tw, th);
-
-                ctx.fillStyle = '#15803d';
-                ctx.fillText(label, midX, midY);
-            }
-        });
-
         const groups = {};
         racks.forEach(r => {
-            if (!groups[r.rowKey]) {
-                groups[r.rowKey] = { rotated: r.rotated, isFloor: Boolean(r.isFloor), minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h };
-            } else {
-                const g = groups[r.rowKey];
-                g.minX = Math.min(g.minX, r.x); g.maxX = Math.max(g.maxX, r.x + r.w);
-                g.minY = Math.min(g.minY, r.y); g.maxY = Math.max(g.maxY, r.y + r.h);
-            }
+            if (!groups[r.rowKey]) groups[r.rowKey] = { rotated: r.rotated, isFloor: Boolean(r.isFloor), minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h };
+            else { const g = groups[r.rowKey]; g.minX = Math.min(g.minX, r.x); g.maxX = Math.max(g.maxX, r.x + r.w); g.minY = Math.min(g.minY, r.y); g.maxY = Math.max(g.maxY, r.y + r.h); }
         });
 
         [false, true].forEach(floorFlag => {
@@ -2115,12 +1523,9 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             if (list.length < 2) return;
             const isVert = list[0].rotated;
             list.sort((a, b) => isVert ? (a.minX - b.minX) : (a.minY - b.minY));
-
             for (let i = 0; i < list.length - 1; i++) {
-                const cur = list[i], nxt = list[i + 1];
-                const gap = isVert ? (nxt.minX - cur.maxX) : (nxt.minY - cur.maxY);
+                const cur = list[i], nxt = list[i + 1], gap = isVert ? (nxt.minX - cur.maxX) : (nxt.minY - cur.maxY);
                 if (gap <= 0.01) continue;
-
                 if (!isVert) {
                     const oMin = Math.max(cur.minX, nxt.minX), oMax = Math.min(cur.maxX, nxt.maxX);
                     const midX = ox + ((oMin <= oMax ? (oMin + oMax) / 2 : (cur.minX + cur.maxX) / 2)) * scale;
@@ -2133,15 +1538,14 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             }
         });
         ctx.restore();
-
     }
-    /* === ОТРИСОВКА 2D-ПЛАНА === */
+
     function draw2D() {
         if (!lastState) return;
         const { whLength, whWidth, p, active, rooms, pillars, gates } = lastState;
         const ctx = c2d.getContext('2d');
         const ws = document.getElementById('workspace');
-        const pad = 45;
+        const pad = 48;
         const baseScale = Math.min((ws.clientWidth - 40 - pad * 2) / whLength, (ws.clientHeight - 40 - pad * 2) / whWidth);
         const scale = baseScale * cam2d.zoom;
 
@@ -2153,15 +1557,13 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         view2d = { pad, baseScale, scale, ox, oy };
 
         const btnZ = document.getElementById('btnZoom2d');
-        if (btnZ) btnZ.textContent = `🔍 Зум 2D: ${Math.round(cam2d.zoom * 100)}%`;
+        if (btnZ) btnZ.textContent = `🔍 Зум: ${Math.round(cam2d.zoom * 100)}%`;
 
         ctx.clearRect(0, 0, c2d.width, c2d.height);
 
-        /* 1. Пол склада */
         ctx.fillStyle = '#f8fafc';
         ctx.fillRect(ox, oy, whLength * scale, whWidth * scale);
 
-        /* 2. Сетка разметки */
         if (p.gridStep > 0) {
             ctx.strokeStyle = p.gridStep === 1 ? '#e2e8f0' : '#cbd5e1';
             ctx.lineWidth = p.gridStep === 1 ? 0.6 : 1;
@@ -2173,7 +1575,6 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             }
         }
 
-        /* 3. Буферные зоны перед доковыми воротами */
         gates.forEach((g, idx) => {
             const gr = getGateRect(g, whLength, whWidth);
             const isDraggedGate = (dragMode === 'gate' && dragItem && dragItem.id === g.id);
@@ -2195,26 +1596,28 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             }
         });
 
-        /* 4. Дополнительные зоны + угловой маркер растягивания */
         rooms.forEach(rm => {
             const rx = ox + rm.x * scale, ry = oy + rm.y * scale;
             const rw = rm.w * scale, rh = rm.h * scale;
             ctx.fillStyle = rm.color;
             ctx.fillRect(rx, ry, rw, rh);
-            ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.5;
+            ctx.strokeStyle = rm.storageType === 'building' ? '#0f172a' : '#475569';
+            ctx.lineWidth = rm.storageType === 'building' ? 2.5 : 1.5;
             ctx.strokeRect(rx, ry, rw, rh);
 
             ctx.fillStyle = '#0f172a';
             ctx.fillRect(rx + rw - 6, ry + rh - 6, 6, 6);
 
-            ctx.fillStyle = '#0f172a';
-            ctx.font = 'bold 11px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(rm.name, rx + rw / 2, ry + rh / 2);
+            if (rm.storageType !== 'floor') {
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 11px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const lbl = rm.storageType === 'building' ? `${rm.name} (${rm.heightZ || 3.5}м)` : rm.name;
+                ctx.fillText(lbl, rx + rw / 2, ry + rh / 2);
+            }
         });
 
-        /* 5. Стеллажи */
         active.racks.forEach(r => {
             const rx = ox + r.x * scale, ry = oy + r.y * scale;
             const rw = r.w * scale, rh = r.h * scale;
@@ -2238,7 +1641,6 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             }
         });
 
-        /* 6. Несущие колонны */
         pillars.forEach(pl => {
             const px = ox + pl.x * scale, py = oy + pl.y * scale;
             const pw = pl.w * scale, ph = pl.h * scale;
@@ -2247,34 +1649,39 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             ctx.strokeStyle = '#0f172a';
             ctx.lineWidth = 1.5;
             ctx.strokeRect(px, py, pw, ph);
-            ctx.beginPath();
-            ctx.moveTo(px, py); ctx.lineTo(px + pw, py + ph);
-            ctx.moveTo(px + pw, py); ctx.lineTo(px, py + ph);
-            ctx.stroke();
         });
 
-        /* 7. Подписи рядов */
-        if (p.showLabels) {
-            ctx.fillStyle = '#dc2626';
-            ctx.font = 'bold 11px sans-serif';
+        // Таблички номеров рядов С ДВУХ СТОРОН (независимо от номеров секций)
+        if (p.showRowBadges && active.rowsMeta) {
+            ctx.save();
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
             active.rowsMeta.forEach(m => {
+                const tw = ctx.measureText(m.rowCode).width + 6;
+                const th = 14;
+                const drawTag = (tx, ty) => {
+                    ctx.fillStyle = '#dc2626';
+                    ctx.fillRect(tx - tw / 2, ty - th / 2, tw, th);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillText(m.rowCode, tx, ty);
+                };
                 if (m.rotated) {
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'bottom';
-                    ctx.fillText(m.rowCode, ox + (m.x + m.h / 2) * scale, oy + m.y * scale - 3);
+                    const cxRow = ox + ((m.minX + m.maxX) / 2) * scale;
+                    drawTag(cxRow, oy + m.minY * scale - 9);
+                    drawTag(cxRow, oy + m.maxY * scale + 9);
                 } else {
-                    ctx.textAlign = 'right';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText(m.rowCode, ox + m.x * scale - 4, oy + (m.y + m.h / 2) * scale);
+                    const cyRow = oy + ((m.minY + m.maxY) / 2) * scale;
+                    drawTag(ox + m.minX * scale - tw / 2 - 3, cyRow);
+                    drawTag(ox + m.maxX * scale + tw / 2 + 3, cyRow);
                 }
             });
+            ctx.restore();
         }
 
-        /* 8. Авто-размеры и пользовательские линейки */
         if (p.showRowGaps) drawRowGaps2D(ctx, active.racks, rooms, whLength, whWidth, ox, oy, scale);
         drawUserRulers2D(ctx, ox, oy, scale);
 
-        /* 9. Контур стен склада, вырезы сложной формы (Г/П/Т) и полотна ворот */
         ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
         ctx.strokeRect(ox, oy, whLength * scale, whWidth * scale);
 
@@ -2284,22 +1691,10 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             cutRects2d.forEach(cr => {
                 const cx2 = ox + cr.x * scale, cy2 = oy + cr.y * scale;
                 const cw2 = cr.w * scale, ch2 = cr.h * scale;
-                // Заливаем вырез цветом фона вокруг склада, чтобы визуально «отрезать» угол/нишу
                 ctx.fillStyle = '#e2e8f0';
                 ctx.fillRect(cx2 - 2, cy2 - 2, cw2 + 4, ch2 + 4);
-                // Рисуем внутренние стены выреза
-                ctx.strokeStyle = '#0f172a';
-                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
                 ctx.strokeRect(cx2, cy2, cw2, ch2);
-                // Убираем внешнюю линию контура со стороны улицы
-                ctx.strokeStyle = '#e2e8f0';
-                ctx.lineWidth = 5;
-                ctx.beginPath();
-                if (cr.y <= 0.01) { ctx.moveTo(cx2, oy); ctx.lineTo(cx2 + cw2, oy); }
-                if (cr.y + cr.h >= whWidth - 0.01) { ctx.moveTo(cx2, oy + whWidth * scale); ctx.lineTo(cx2 + cw2, oy + whWidth * scale); }
-                if (cr.x <= 0.01) { ctx.moveTo(ox, cy2); ctx.lineTo(ox, cy2 + ch2); }
-                if (cr.x + cr.w >= whLength - 0.01) { ctx.moveTo(ox + whLength * scale, cy2); ctx.lineTo(ox + whLength * scale, cy2 + ch2); }
-                ctx.stroke();
             });
             ctx.restore();
         }
@@ -2309,88 +1704,32 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             ctx.strokeStyle = isDraggedGate ? '#ea580c' : '#f59e0b';
             ctx.lineWidth = isDraggedGate ? 7 : 5;
             ctx.beginPath();
-            if (g.wall === 'top') {
-                ctx.moveTo(ox + g.pos * scale, oy);
-                ctx.lineTo(ox + Math.min(whLength, g.pos + g.w) * scale, oy);
-            } else if (g.wall === 'bottom') {
-                ctx.moveTo(ox + g.pos * scale, oy + whWidth * scale);
-                ctx.lineTo(ox + Math.min(whLength, g.pos + g.w) * scale, oy + whWidth * scale);
-            } else if (g.wall === 'left') {
-                ctx.moveTo(ox, oy + g.pos * scale);
-                ctx.lineTo(ox, oy + Math.min(whWidth, g.pos + g.w) * scale);
-            } else {
-                ctx.moveTo(ox + whLength * scale, oy + g.pos * scale);
-                ctx.lineTo(ox + whLength * scale, oy + Math.min(whWidth, g.pos + g.w) * scale);
-            }
+            if (g.wall === 'top') { ctx.moveTo(ox + g.pos * scale, oy); ctx.lineTo(ox + Math.min(whLength, g.pos + g.w) * scale, oy); }
+            else if (g.wall === 'bottom') { ctx.moveTo(ox + g.pos * scale, oy + whWidth * scale); ctx.lineTo(ox + Math.min(whLength, g.pos + g.w) * scale, oy + whWidth * scale); }
+            else if (g.wall === 'left') { ctx.moveTo(ox, oy + g.pos * scale); ctx.lineTo(ox, oy + Math.min(whWidth, g.pos + g.w) * scale); }
+            else { ctx.moveTo(ox + whLength * scale, oy + g.pos * scale); ctx.lineTo(ox + whLength * scale, oy + Math.min(whWidth, g.pos + g.w) * scale); }
             ctx.stroke();
         });
 
-        /* 10. Подписи длин всех реальных сторон периметра и вырезов (Г / П / Т) */
         ctx.save();
         ctx.fillStyle = '#0f172a';
         ctx.font = 'bold 12px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-
-        const drawWallLen = (x1, y1, x2, y2, lenM, offsetPx, isVert) => {
-            if (lenM <= 0.1) return;
-            const mx = (x1 + x2) / 2 + (isVert ? offsetPx : 0);
-            const my = (y1 + y2) / 2 + (isVert ? 0 : offsetPx);
-            ctx.save();
-            ctx.translate(mx, my);
-            if (isVert) ctx.rotate(-Math.PI / 2);
-            ctx.fillText(`${Number(lenM.toFixed(1))} м`, 0, 0);
-            ctx.restore();
-        };
-
-        if (cutRects2d.length === 0) {
-            drawWallLen(ox, oy, ox + whLength * scale, oy, whLength, -15, false);
-            drawWallLen(ox, oy + whWidth * scale, ox + whLength * scale, oy + whWidth * scale, whLength, 16, false);
-            drawWallLen(ox, oy, ox, oy + whWidth * scale, whWidth, -18, true);
-            drawWallLen(ox + whLength * scale, oy, ox + whLength * scale, oy + whWidth * scale, whWidth, 18, true);
-        } else {
-            // Собираем отрезки по 4 сторонам внешнего прямоугольника за вычетом вырезов
-            const subSegments = (total, cuts) => {
-                let segs = [[0, total]];
-                cuts.forEach(([c0, c1]) => {
-                    const next = [];
-                    segs.forEach(([s0, s1]) => {
-                        if (c1 <= s0 || c0 >= s1) next.push([s0, s1]);
-                        else {
-                            if (c0 > s0) next.push([s0, c0]);
-                            if (c1 < s1) next.push([c1, s1]);
-                        }
-                    });
-                    segs = next;
-                });
-                return segs;
-            };
-
-            const topCuts = cutRects2d.filter(c => c.y <= 0.01).map(c => [c.x, c.x + c.w]);
-            const botCuts = cutRects2d.filter(c => c.y + c.h >= whWidth - 0.01).map(c => [c.x, c.x + c.w]);
-            const leftCuts = cutRects2d.filter(c => c.x <= 0.01).map(c => [c.y, c.y + c.h]);
-            const rightCuts = cutRects2d.filter(c => c.x + c.w >= whLength - 0.01).map(c => [c.y, c.y + c.h]);
-
-            subSegments(whLength, topCuts).forEach(([a, b]) => drawWallLen(ox + a * scale, oy, ox + b * scale, oy, b - a, -15, false));
-            subSegments(whLength, botCuts).forEach(([a, b]) => drawWallLen(ox + a * scale, oy + whWidth * scale, ox + b * scale, oy + whWidth * scale, b - a, 16, false));
-            subSegments(whWidth, leftCuts).forEach(([a, b]) => drawWallLen(ox, oy + a * scale, ox, oy + b * scale, b - a, -18, true));
-            subSegments(whWidth, rightCuts).forEach(([a, b]) => drawWallLen(ox + whLength * scale, oy + a * scale, ox + whLength * scale, oy + b * scale, b - a, 18, true));
-
-            // Подписи внутренних граней каждого выреза
-            ctx.fillStyle = '#0369a1';
-            cutRects2d.forEach(cr => {
-                const cx2 = ox + cr.x * scale, cy2 = oy + cr.y * scale;
-                const cw2 = cr.w * scale, ch2 = cr.h * scale;
-                if (cr.y > 0.01) drawWallLen(cx2, cy2, cx2 + cw2, cy2, cr.w, -12, false);
-                if (cr.y + cr.h < whWidth - 0.01) drawWallLen(cx2, cy2 + ch2, cx2 + cw2, cy2 + ch2, cr.w, 13, false);
-                if (cr.x > 0.01) drawWallLen(cx2, cy2, cx2, cy2 + ch2, cr.h, -14, true);
-                if (cr.x + cr.w < whLength - 0.01) drawWallLen(cx2 + cw2, cy2, cx2 + cw2, cy2 + ch2, cr.h, 14, true);
-            });
-        }
+        ctx.fillText(`${whLength} м`, ox + (whLength * scale) / 2, oy - 22);
+        ctx.fillText(`${whLength} м`, ox + (whLength * scale) / 2, oy + whWidth * scale + 22);
+        ctx.save();
+        ctx.translate(ox - 24, oy + (whWidth * scale) / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText(`${whWidth} м`, 0, 0);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(ox + whLength * scale + 24, oy + (whWidth * scale) / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText(`${whWidth} м`, 0, 0);
+        ctx.restore();
         ctx.restore();
     }
-
-    /* === 3D ДВИЖОК НА THREE.JS === */
     const view3dEl = document.getElementById('view3dContainer');
     let tScene = null, tCamera = null, tRenderer = null, tControls = null, tWorldGroup = null;
 
@@ -2429,10 +1768,8 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         dirLight.shadow.camera.near = 5;
         dirLight.shadow.camera.far = 180;
         const d = 55;
-        dirLight.shadow.camera.left = -d;
-        dirLight.shadow.camera.right = d;
-        dirLight.shadow.camera.top = d;
-        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
         dirLight.shadow.bias = -0.0005;
         tScene.add(dirLight);
 
@@ -2501,7 +1838,6 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         badge.position.set((x1 + x2) / 2, 0.75, (z1 + z2) / 2);
         group.add(badge);
     }
-
     function draw3D() {
         if (!lastState) return;
         if (!tRenderer) initThreeJS();
@@ -2516,45 +1852,10 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         const { whLength, whWidth, p, active, rooms, pillars, gates } = lastState;
         const cx = whLength / 2, cz = whWidth / 2;
 
-        const cutRects3d = active.cutRects || getShapeCutoutRects(whLength, whWidth);
         const floorMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.85, metalness: 0.05 });
-        if (cutRects3d.length === 0) {
-            const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(whLength, whWidth), floorMat);
-            floorMesh.rotation.x = -Math.PI / 2; floorMesh.receiveShadow = true;
-            tWorldGroup.add(floorMesh);
-        } else {
-            // Разбиваем пол по X на полосы с учётом вырезов, чтобы вырез был полностью пустым
-            const xs = new Set([0, whLength]);
-            cutRects3d.forEach(c => { xs.add(c.x); xs.add(c.x + c.w); });
-            const sortedX = Array.from(xs).sort((a, b) => a - b);
-            for (let i = 0; i < sortedX.length - 1; i++) {
-                const xA = sortedX[i], xB = sortedX[i + 1];
-                if (xB - xA <= 0.01) continue;
-                const midX = (xA + xB) / 2;
-                let ySegs = [[0, whWidth]];
-                cutRects3d.forEach(c => {
-                    if (midX > c.x && midX < c.x + c.w) {
-                        const next = [];
-                        ySegs.forEach(([y0, y1]) => {
-                            if (c.y + c.h <= y0 || c.y >= y1) next.push([y0, y1]);
-                            else {
-                                if (c.y > y0) next.push([y0, c.y]);
-                                if (c.y + c.h < y1) next.push([c.y + c.h, y1]);
-                            }
-                        });
-                        ySegs = next;
-                    }
-                });
-                ySegs.forEach(([yA, yB]) => {
-                    if (yB - yA <= 0.01) return;
-                    const patch = new THREE.Mesh(new THREE.PlaneGeometry(xB - xA, yB - yA), floorMat);
-                    patch.rotation.x = -Math.PI / 2;
-                    patch.position.set((xA + xB) / 2 - cx, 0, (yA + yB) / 2 - cz);
-                    patch.receiveShadow = true;
-                    tWorldGroup.add(patch);
-                });
-            }
-        }
+        const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(whLength, whWidth), floorMat);
+        floorMesh.rotation.x = -Math.PI / 2; floorMesh.receiveShadow = true;
+        tWorldGroup.add(floorMesh);
 
         if (p.gridStep > 0) {
             const gridPts = [];
@@ -2564,12 +1865,32 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         }
 
         rooms.forEach(rm => {
-            const rMesh = new THREE.Mesh(new THREE.PlaneGeometry(rm.w, rm.h), new THREE.MeshStandardMaterial({ color: rm.color, roughness: 0.8 }));
-            rMesh.rotation.x = -Math.PI / 2; rMesh.position.set(rm.x - cx + rm.w / 2, 0.015, rm.y - cz + rm.h / 2); rMesh.receiveShadow = true;
-            tWorldGroup.add(rMesh);
-            const lbl = makeFloorLabel3D(rm.name, null, null, '#0f172a', 1.1, false);
-            lbl.position.set(rm.x - cx + rm.w / 2, 0.025, rm.y - cz + rm.h / 2);
-            tWorldGroup.add(lbl);
+            if (rm.storageType === 'building') {
+                const bh = Math.min(p.wallHeight - 0.1, rm.heightZ || 3.5);
+                const bMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(rm.w, bh, rm.h),
+                    new THREE.MeshStandardMaterial({ color: rm.color, roughness: 0.65, metalness: 0.1 })
+                );
+                bMesh.position.set(rm.x - cx + rm.w / 2, bh / 2, rm.y - cz + rm.h / 2);
+                bMesh.castShadow = true; bMesh.receiveShadow = true;
+                const bWire = new THREE.LineSegments(
+                    new THREE.EdgesGeometry(new THREE.BoxGeometry(rm.w, bh, rm.h)),
+                    new THREE.LineBasicMaterial({ color: 0x1e293b })
+                );
+                bWire.position.copy(bMesh.position);
+                const roofLbl = makeFloorLabel3D(`${rm.name} (${bh}м)`, '#ffffff', '#334155', '#0f172a', 1.2, false);
+                roofLbl.position.set(rm.x - cx + rm.w / 2, bh + 0.04, rm.y - cz + rm.h / 2);
+                tWorldGroup.add(bMesh, bWire, roofLbl);
+            } else {
+                const rMesh = new THREE.Mesh(new THREE.PlaneGeometry(rm.w, rm.h), new THREE.MeshStandardMaterial({ color: rm.color, roughness: 0.8 }));
+                rMesh.rotation.x = -Math.PI / 2; rMesh.position.set(rm.x - cx + rm.w / 2, 0.015, rm.y - cz + rm.h / 2); rMesh.receiveShadow = true;
+                tWorldGroup.add(rMesh);
+                if (rm.storageType !== 'floor') {
+                    const lbl = makeFloorLabel3D(rm.name, null, null, '#0f172a', 1.1, false);
+                    lbl.position.set(rm.x - cx + rm.w / 2, 0.025, rm.y - cz + rm.h / 2);
+                    tWorldGroup.add(lbl);
+                }
+            }
         });
 
         const colMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
@@ -2592,11 +1913,9 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             const gMesh = new THREE.Mesh(gGeo, gateMat); gMesh.position.set(gx, gateH / 2, gz); gMesh.castShadow = true;
             tWorldGroup.add(gMesh);
 
-            // 3D Буферная зона перед воротами
             const gr = getGateRect(g, whLength, whWidth);
             if (gr.w > 0 && gr.h > 0) {
-                const bGeo = new THREE.PlaneGeometry(gr.w, gr.h);
-                const bMesh = new THREE.Mesh(bGeo, bufMat);
+                const bMesh = new THREE.Mesh(new THREE.PlaneGeometry(gr.w, gr.h), bufMat);
                 bMesh.rotation.x = -Math.PI / 2;
                 bMesh.position.set(gr.x - cx + gr.w / 2, 0.018, gr.y - cz + gr.h / 2);
                 const bWire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(gr.w, 0.04, gr.h)), bufEdgeMat);
@@ -2606,8 +1925,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
                 tWorldGroup.add(bMesh, bWire, bLbl);
             }
         });
-
-        const totalH = p.levels * p.levelHeight + 0.3, postW = 0.09, beamH = 0.11, palH = 0.14;
+        const postW = 0.09, beamH = 0.11, palH = 0.14;
         const postsList = [], beamsHList = [], beamsVList = [], palsList = [], cargosList = [], dummy = new THREE.Object3D();
 
         active.racks.forEach(r => {
@@ -2647,6 +1965,7 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
                 }
             }
         });
+
         const addInstanced = (items, geo, mat, scaleFn) => {
             if (items.length === 0) return;
             const inst = new THREE.InstancedMesh(geo, mat, items.length);
@@ -2654,19 +1973,18 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
             items.forEach((it, idx) => { dummy.position.set(it.x, it.y, it.z); scaleFn(dummy, it); dummy.updateMatrix(); inst.setMatrixAt(idx, dummy.matrix); });
             tWorldGroup.add(inst);
         };
-        
+
         addInstanced(postsList, new THREE.BoxGeometry(postW, 1, postW), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.4, roughness: 0.4 }), (d, it) => d.scale.set(1, it.h, 1));
         addInstanced(beamsHList, new THREE.BoxGeometry(1, beamH, postW), new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.3, roughness: 0.4 }), (d, it) => d.scale.set(it.w, 1, 1));
         addInstanced(beamsVList, new THREE.BoxGeometry(postW, beamH, 1), new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.3, roughness: 0.4 }), (d, it) => d.scale.set(1, 1, it.d));
         addInstanced(palsList, new THREE.BoxGeometry(1, palH, 1), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 }), (d, it) => d.scale.set(it.w, 1, it.d));
-        /* Цвет товара на паллетах: 0xd4a373 (гофрокартон). Можешь заменить на любой HEX-код (например, 0x38bdf8 — голубой, 0xfacc15 — жёлтый) */
         addInstanced(cargosList, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.65 }), (d, it) => d.scale.set(it.w, it.h, it.d));
-        if (p.showLabels && active.rowsMeta) {
+
+        // Таблички рядов С ДВУХ СТОРОН в 3D (независимо от галочки "Номера секций")
+        if (p.showRowBadges && active.rowsMeta) {
             active.rowsMeta.forEach(m => {
-                const firstRack = active.racks.find(r => r.rowCode === m.rowCode);
-                const eff = firstRack ? getEffectiveBayProps(firstRack, p) : { levels: p.levels, levelHeight: p.levelHeight };
-                const labelY = (eff.levels * eff.levelHeight) * 0.78;
-                const badgeW = Math.max(0.65, Math.min(1.15, m.h * 0.88));
+                const labelY = (p.levels * p.levelHeight) * 0.78;
+                const badgeW = Math.max(0.65, Math.min(1.15, m.depth * 0.88));
                 const badgeH = badgeW * 0.58;
 
                 const cvs = document.createElement('canvas');
@@ -2685,176 +2003,53 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
 
                 const tex = new THREE.CanvasTexture(cvs);
                 const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
-                const mesh = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
 
-             if (m.rotated) {
-                 mesh.rotation.y = Math.PI;
-                 mesh.position.set(m.x + m.h / 2 - cx, labelY, m.y - cz - 0.04);
-             } else {
-                 mesh.rotation.y = -Math.PI / 2;
-                 mesh.position.set(m.x - cx - 0.04, labelY, m.y + m.h / 2 - cz);
-             }
-                tWorldGroup.add(mesh);
+                if (m.rotated) {
+                    const cxRow = (m.minX + m.maxX) / 2 - cx;
+                    const m1 = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
+                    m1.position.set(cxRow, labelY, m.minY - cz - 0.05);
+                    const m2 = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
+                    m2.position.set(cxRow, labelY, m.maxY - cz + 0.05);
+                    tWorldGroup.add(m1, m2);
+                } else {
+                    const czRow = (m.minY + m.maxY) / 2 - cz;
+                    const m1 = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
+                    m1.rotation.y = Math.PI / 2;
+                    m1.position.set(m.minX - cx - 0.05, labelY, czRow);
+                    const m2 = new THREE.Mesh(new THREE.PlaneGeometry(badgeW, badgeH), mat);
+                    m2.rotation.y = Math.PI / 2;
+                    m2.position.set(m.maxX - cx + 0.05, labelY, czRow);
+                    tWorldGroup.add(m1, m2);
+                }
             });
         }
         if (p.showWalls3d) {
             const wh = p.wallHeight;
             const wallMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
             const edgeMat = new THREE.LineBasicMaterial({ color: 0x334155 });
-
-            const addWallSeg = (x1, z1, x2, z2) => {
-                const len = Math.hypot(x2 - x1, z2 - z1);
-                if (len <= 0.05) return;
-                const ang = Math.atan2(z2 - z1, x2 - x1);
-                const wMesh = new THREE.Mesh(new THREE.PlaneGeometry(len, wh), wallMat);
-                wMesh.position.set((x1 + x2) / 2 - cx, wh / 2, (z1 + z2) / 2 - cz);
-                wMesh.rotation.y = -ang;
-                const wWire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(len, wh)), edgeMat);
-                wWire.position.copy(wMesh.position);
-                wWire.rotation.copy(wMesh.rotation);
+            const addWall = (wLen, xPos, zPos, rotY) => {
+                const wMesh = new THREE.Mesh(new THREE.PlaneGeometry(wLen, wh), wallMat);
+                wMesh.position.set(xPos, wh / 2, zPos); wMesh.rotation.y = rotY;
+                const wWire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(wLen, wh)), edgeMat);
+                wWire.position.copy(wMesh.position); wWire.rotation.copy(wMesh.rotation);
                 tWorldGroup.add(wMesh, wWire);
             };
-
-            const subSegs = (total, cuts) => {
-                let segs = [[0, total]];
-                cuts.forEach(([c0, c1]) => {
-                    const next = [];
-                    segs.forEach(([s0, s1]) => {
-                        if (c1 <= s0 || c0 >= s1) next.push([s0, s1]);
-                        else {
-                            if (c0 > s0) next.push([s0, c0]);
-                            if (c1 < s1) next.push([c1, s1]);
-                        }
-                    });
-                    segs = next;
-                });
-                return segs;
-            };
-
-            const topCuts = cutRects3d.filter(c => c.y <= 0.01).map(c => [c.x, c.x + c.w]);
-            const botCuts = cutRects3d.filter(c => c.y + c.h >= whWidth - 0.01).map(c => [c.x, c.x + c.w]);
-            const leftCuts = cutRects3d.filter(c => c.x <= 0.01).map(c => [c.y, c.y + c.h]);
-            const rightCuts = cutRects3d.filter(c => c.x + c.w >= whLength - 0.01).map(c => [c.y, c.y + c.h]);
-
-            subSegs(whLength, topCuts).forEach(([a, b]) => addWallSeg(a, 0, b, 0));
-            subSegs(whLength, botCuts).forEach(([a, b]) => addWallSeg(a, whWidth, b, whWidth));
-            subSegs(whWidth, leftCuts).forEach(([a, b]) => addWallSeg(0, a, 0, b));
-            subSegs(whWidth, rightCuts).forEach(([a, b]) => addWallSeg(whLength, a, whLength, b));
-
-            cutRects3d.forEach(cr => {
-                if (cr.y > 0.01) addWallSeg(cr.x, cr.y, cr.x + cr.w, cr.y);
-                if (cr.y + cr.h < whWidth - 0.01) addWallSeg(cr.x, cr.y + cr.h, cr.x + cr.w, cr.y + cr.h);
-                if (cr.x > 0.01) addWallSeg(cr.x, cr.y, cr.x, cr.y + cr.h);
-                if (cr.x + cr.w < whLength - 0.01) addWallSeg(cr.x + cr.w, cr.y, cr.x + cr.w, cr.y + cr.h);
-            });
+            addWall(whLength, 0, -cz, 0);
+            addWall(whLength, 0, cz, 0);
+            addWall(whWidth, -cx, 0, Math.PI / 2);
+            addWall(whWidth, cx, 0, Math.PI / 2);
         }
 
-        // 3D Межэтажные настилы (перекрытия) мезонина
-        const mezzRacks = active.racks.filter(r => r.isMezzanine);
-        if (mezzRacks.length > 0) {
-            const mTiers = mezzRacks[0].mezzTiers || 2;
-            const mTierH = mezzRacks[0].mezzTierH || 2.3;
-            const minX = Math.min(...mezzRacks.map(r => r.x));
-            const maxX = Math.max(...mezzRacks.map(r => r.x + r.w));
-            const minY = Math.min(...mezzRacks.map(r => r.y));
-            const maxY = Math.max(...mezzRacks.map(r => r.y + r.h));
-            const deckMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.45, metalness: 0.4, roughness: 0.5 });
+        addDimLine3D(tWorldGroup, -cx, -cz - 0.9, cx, -cz - 0.9, whLength, 0x475569, '#ffffff', '#94a3b8', '#0f172a');
+        addDimLine3D(tWorldGroup, -cx - 0.9, -cz, -cx - 0.9, cz, whWidth, 0x475569, '#ffffff', '#94a3b8', '#0f172a');
 
-            for (let tier = 1; tier < mTiers; tier++) {
-                const deckY = tier * mTierH;
-                const deckMesh = new THREE.Mesh(new THREE.BoxGeometry(maxX - minX, 0.08, maxY - minY), deckMat);
-                deckMesh.position.set((minX + maxX) / 2 - cx, deckY, (minY + maxY) / 2 - cz);
-                tWorldGroup.add(deckMesh);
-            }
-        }
-
-        const hasTopCut = cutRects3d.some(c => c.y <= 0.01);
-        const hasLeftCut = cutRects3d.some(c => c.x <= 0.01);
-        const dimZPos = hasTopCut ? (cz + 0.9) : (-cz - 0.9);
-        const dimXPos = hasLeftCut ? (cx + 0.9) : (-cx - 0.9);
-        addDimLine3D(tWorldGroup, -cx, dimZPos, cx, dimZPos, whLength, 0x475569, '#ffffff', '#94a3b8', '#0f172a');
-        addDimLine3D(tWorldGroup, dimXPos, -cz, dimXPos, cz, whWidth, 0x475569, '#ffffff', '#94a3b8', '#0f172a');
-
-        const racks = active.racks;
-        if (p.showRowGaps && racks.length > 0) {
-            let leftR = racks[0], rightR = racks[0], topR = racks[0], botR = racks[0];
-            racks.forEach(r => {
-                if (r.x < leftR.x) leftR = r;
-                if (r.x + r.w > rightR.x + rightR.w) rightR = r;
-                if (r.y < topR.y) topR = r;
-                if (r.y + r.h > botR.y + botR.h) botR = r;
-            });
-            addDimLine3D(tWorldGroup, -cx, leftR.y + leftR.h / 2 - cz, leftR.x - cx, leftR.y + leftR.h / 2 - cz, leftR.x, 0x0284c7, '#ffffff', '#7dd3fc', '#0369a1');
-            addDimLine3D(tWorldGroup, rightR.x + rightR.w - cx, rightR.y + rightR.h / 2 - cz, cx, rightR.y + rightR.h / 2 - cz, whLength - (rightR.x + rightR.w), 0x0284c7, '#ffffff', '#7dd3fc', '#0369a1');
-            addDimLine3D(tWorldGroup, topR.x + topR.w / 2 - cx, -cz, topR.x + topR.w / 2 - cx, topR.y - cz, topR.y, 0x0284c7, '#ffffff', '#7dd3fc', '#0369a1');
-            addDimLine3D(tWorldGroup, botR.x + botR.w / 2 - cx, botR.y + botR.h - cz, botR.x + botR.w / 2 - cx, cz, whWidth - (botR.y + botR.h), 0x0284c7, '#ffffff', '#7dd3fc', '#0369a1');
-
-            rooms.forEach(rm => {
-                let best = null;
-                racks.forEach(r => {
-                    const dx = Math.max(0, rm.x - (r.x + r.w), r.x - (rm.x + rm.w));
-                    const dy = Math.max(0, rm.y - (r.y + r.h), r.y - (rm.y + rm.h));
-                    const dist = Math.hypot(dx, dy);
-                    let rx, sx, ry, sy;
-                    if (rm.x + rm.w <= r.x) { rx = rm.x + rm.w; sx = r.x; }
-                    else if (r.x + r.w <= rm.x) { rx = rm.x; sx = r.x + r.w; }
-                    else { rx = sx = (Math.max(rm.x, r.x) + Math.min(rm.x + rm.w, r.x + r.w)) / 2; }
-                    if (rm.y + rm.h <= r.y) { ry = rm.y + rm.h; sy = r.y; }
-                    else if (r.y + r.h <= rm.y) { ry = rm.y; sy = r.y + r.h; }
-                    else { ry = sy = (Math.max(rm.y, r.y) + Math.min(rm.y + rm.h, r.y + r.h)) / 2; }
-                    if (!best || dist < best.dist) best = { dist, rx, ry, sx, sy };
-                });
-                if (best) addDimLine3D(tWorldGroup, best.rx - cx, best.ry - cz, best.sx - cx, best.sy - cz, best.dist, 0x16a34a, '#ffffff', '#86efac', '#15803d');
-            });
-
-            const groups = {};
-            racks.forEach(r => {
-                if (!groups[r.rowKey]) groups[r.rowKey] = { rotated: r.rotated, isFloor: Boolean(r.isFloor), minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h };
-                else { const g = groups[r.rowKey]; g.minX = Math.min(g.minX, r.x); g.maxX = Math.max(g.maxX, r.x + r.w); g.minY = Math.min(g.minY, r.y); g.maxY = Math.max(g.maxY, r.y + r.h); }
-            });
-            const isPointInCut = (px, py) => cutRects3d.some(c => px >= c.x - 0.1 && px <= c.x + c.w + 0.1 && py >= c.y - 0.1 && py <= c.y + c.h + 0.1);
-
-            [false, true].forEach(floorFlag => {
-                const list = Object.values(groups).filter(g => g.isFloor === floorFlag);
-                if (list.length < 2) return;
-                const isVert = list[0].rotated;
-                list.sort((a, b) => isVert ? (a.minX - b.minX) : (a.minY - b.minY));
-                for (let i = 0; i < list.length - 1; i++) {
-                    const cur = list[i], nxt = list[i + 1], gap = isVert ? (nxt.minX - cur.maxX) : (nxt.minY - cur.maxY);
-                    if (gap <= 0.01) continue;
-                    if (!isVert) {
-                        const oMin = Math.max(cur.minX, nxt.minX), oMax = Math.min(cur.maxX, nxt.maxX);
-                        let testX = oMin <= oMax ? (oMin + (oMax - oMin) * 0.25) : (cur.minX + cur.maxX) / 2;
-                        const midY = (cur.maxY + nxt.minY) / 2;
-                        if (isPointInCut(testX, midY) && oMin <= oMax) {
-                            for (let tx = oMin + 0.5; tx <= oMax - 0.5; tx += 1.0) {
-                                if (!isPointInCut(tx, midY)) { testX = tx; break; }
-                            }
-                        }
-                        if (!isPointInCut(testX, midY)) {
-                            addDimLine3D(tWorldGroup, testX - cx, cur.maxY - cz, testX - cx, nxt.minY - cz, gap, 0xe11d48, '#ffffff', '#fda4af', '#be123c');
-                        }
-                    } else {
-                        const oMin = Math.max(cur.minY, nxt.minY), oMax = Math.min(cur.maxY, nxt.maxY);
-                        let testY = oMin <= oMax ? (oMin + (oMax - oMin) * 0.25) : (cur.minY + cur.maxY) / 2;
-                        const midX = (cur.maxX + nxt.minX) / 2;
-                        if (isPointInCut(midX, testY) && oMin <= oMax) {
-                            for (let ty = oMin + 0.5; ty <= oMax - 0.5; ty += 1.0) {
-                                if (!isPointInCut(midX, ty)) { testY = ty; break; }
-                            }
-                        }
-                        if (!isPointInCut(midX, testY)) {
-                            addDimLine3D(tWorldGroup, cur.maxX - cx, testY - cz, nxt.minX - cx, testY - cz, gap, 0xe11d48, '#ffffff', '#fda4af', '#be123c');
-                        }
-                    }
-                }
-            });
-
-                }
-            rulers.forEach(rl => { addDimLine3D(tWorldGroup, rl.x1 - cx, rl.y1 - cz, rl.x2 - cx, rl.y2 - cz, Math.hypot(rl.x2 - rl.x1, rl.y2 - rl.y1), 0x7c3aed, '#f5f3ff', '#c4b5fd', '#5b21b6'); });
+        rulers.forEach(rl => {
+            addDimLine3D(tWorldGroup, rl.x1 - cx, rl.y1 - cz, rl.x2 - cx, rl.y2 - cz, Math.hypot(rl.x2 - rl.x1, rl.y2 - rl.y1), 0x7c3aed, '#f5f3ff', '#c4b5fd', '#5b21b6');
+        });
         tRenderer.render(tScene, tCamera);
     }
-    const skipAutoBind = ['authPassInput', 'roomName', 'roomW', 'roomH', 'roomColor', 'gateWall', 'gatePos', 'gateW', 'gateClear', 'colStepX', 'colStepY', 'palletPreset', 'techPreset', 'jsonFileInput', 'ovLevels', 'ovLevelH', 'ovPalType', 'ovTunnel', 'portalCategory', 'roomStorageType', 'roomAst'];
+
+    const skipAutoBind = ['authPassInput', 'roomName', 'roomW', 'roomH', 'roomColor', 'gateWall', 'gatePos', 'gateW', 'gateClear', 'colStepX', 'colStepY', 'colSizePreset', 'palletPreset', 'techPreset', 'jsonFileInput', 'ovLevels', 'ovLevelH', 'ovPalType', 'ovTunnel', 'portalCategory', 'roomStorageType', 'roomAst', 'roomHeightZ'];
     document.querySelectorAll('input, select').forEach(el => {
         if (!skipAutoBind.includes(el.id)) {
             el.addEventListener('input', () => updatePlanner());
@@ -2862,9 +2057,10 @@ if (!APP_PASSWORD) document.getElementById('authOverlay').style.display = 'none'
         }
     });
     window.addEventListener('resize', () => currentView === '2d' ? draw2D() : draw3D());
+
     function buildProjectPayload() {
         const data = {
-            version: 2,
+            version: 3,
             whTitle: getWhTitle(),
             category: document.getElementById('portalCategory').value,
             rooms, pillars, gates, rulers, racksEnabled, rowShifts, rackOverrides,
