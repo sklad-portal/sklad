@@ -114,7 +114,6 @@
         <button class="btn" onclick="checkAuth()">Войти</button>
     </div>
 </div>
-
 <aside class="sidebar">
     <div class="sidebar-header">
         <div class="header-top">
@@ -191,7 +190,6 @@
             </div>
             <div class="rooms-list" id="gatesList"></div>
         </div>
-
         <!-- ВКЛАДКА 2: СТЕЛЛАЖИ И НАПОЛЬНОЕ -->
         <div class="side-pane" id="stPane_rack">
             <div class="g2">
@@ -249,6 +247,7 @@
             </div>
             <button class="btn btn-red" id="btnToggleRacks" onclick="toggleAllRacks()">Очистить стеллажи</button>
         </div>
+
         <!-- ВКЛАДКА 3: КОЛОННЫ, ВНУТРЕННИЕ ЗДАНИЯ И ЗОНЫ -->
         <div class="side-pane" id="stPane_zone">
             <div class="sub-label">Несущие колонны (0.6×0.6 или 0.3×0.6 м)</div>
@@ -298,6 +297,7 @@
             <div class="rooms-list" id="roomsList"></div>
         </div>
 
+
         <!-- ВКЛАДКА 4: ВИЗУАЛИЗАЦИЯ, ЛИНЕЙКА И СМЕТА -->
         <div class="side-pane" id="stPane_view">
             <div class="g2">
@@ -331,7 +331,7 @@
             </div>
             <label class="chk-row" style="color: var(--primary); font-weight: 600;">
                 <input type="checkbox" id="showRowGaps" checked> Авто-размеры проходов (2D и 3D)
-                </label>
+            </label>
             <div class="g3" style="grid-template-columns: 1fr 1fr 0.8fr;">
                 <button class="btn btn-outline" id="btnZoom2d" onclick="resetZoom2D()">🔍 Зум: 100%</button>
                 <button class="btn btn-outline" id="btnRuler" onclick="toggleRulerMode()">📏 Линейка: ВЫКЛ</button>
@@ -359,7 +359,7 @@
             </div>
         </div>
     </div>
-        <!-- КОМПАКТНЫЙ ПОДВАЛ В 2 КОЛОНКИ -->
+
     <div class="sidebar-footer">
         <div class="stats-box">
             <div class="stats-grid">
@@ -393,7 +393,6 @@
         </div>
     </div>
 </aside>
-
 <!-- ПРАВАЯ РАБОЧАЯ ОБЛАСТЬ -->
 <div class="workspace" id="workspace">
     <canvas id="canvas2d"></canvas>
@@ -436,7 +435,12 @@
         </div>
     </div>
 </div>
+
 <script>
+    function escapeHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
     function switchSideTab(tab) {
         ['wh', 'rack', 'zone', 'view'].forEach(t => {
             const btn = document.getElementById('stBtn_' + t);
@@ -469,12 +473,18 @@
     let rulerMode = false;
     let rulerStart = null;
     let rulerHover = null;
-    let racksEnabled = false;
+    let racksEnabled = true;
 
     let rowShifts = {};
     let deletedKeys = new Set();
     let rackOverrides = {};
     let selectedSecObj = null;
+
+    const SKIP_AUTO_BIND = [
+        'authPassInput', 'roomName', 'roomW', 'roomH', 'roomColor', 'gateWall', 'gatePos', 'gateW', 'gateClear',
+        'colStepX', 'colStepY', 'colSizePreset', 'palletPreset', 'techPreset', 'jsonFileInput',
+        'ovLevels', 'ovLevelH', 'ovPalType', 'ovTunnel', 'portalCategory', 'roomStorageType', 'roomAst', 'roomHeightZ'
+    ];
 
     const PALLET_TYPES_MAP = {
         EUR: { w: 0.8, d: 1.2, label: 'EUR' },
@@ -482,7 +492,6 @@
         'Pal1.6': { w: 1.6, d: 1.2, label: 'Pal1.6' },
         Pal2: { w: 2.0, d: 1.2, label: 'Pal2' }
     };
-
     function getEffectiveBayProps(r, p) {
         const ov = rackOverrides[r.key] || rackOverrides[r.rowKey] || {};
         const baseLevels = r.customLevels !== undefined ? r.customLevels : p.levels;
@@ -552,33 +561,40 @@
     let redoStack = [];
     let isRestoring = false;
 
+    function syncDynamicUI() {
+        const mode = document.getElementById('storageMode')?.value || 'rack';
+        const fBox = document.getElementById('floorSettingsBox');
+        if (fBox) fBox.style.display = (mode === 'floor' || mode === 'mixed') ? 'flex' : 'none';
+        const mixBox = document.getElementById('mixedSplitBox');
+        if (mixBox) mixBox.style.display = (mode === 'mixed') ? 'flex' : 'none';
+        const mezzBox = document.getElementById('mezzSettingsBox');
+        if (mezzBox) mezzBox.style.display = (mode === 'mezzanine') ? 'flex' : 'none';
+
+        const shape = document.getElementById('whShape')?.value || 'rect';
+        const cutBox = document.getElementById('shapeCutBox');
+        if (cutBox) cutBox.style.display = (shape !== 'rect') ? 'flex' : 'none';
+    }
+
     function getSnapshot() {
+        const inputs = {};
+        document.querySelectorAll('input, select').forEach(el => {
+            if (el.id && !SKIP_AUTO_BIND.includes(el.id)) {
+                inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value;
+            }
+        });
         return JSON.stringify({
-            rooms, pillars, gates, rulers, racksEnabled, rowShifts,
+            rooms, pillars, gates, rulers, racksEnabled, rowShifts, rackOverrides,
             deletedKeys: Array.from(deletedKeys),
-            whLength: document.getElementById('whLength').value,
-            whWidth: document.getElementById('whWidth').value,
-            wallHeight: document.getElementById('wallHeight').value,
-            aisleStart: document.getElementById('aisleStart').value,
-            aisleEnd: document.getElementById('aisleEnd').value,
-            aisleTop: document.getElementById('aisleTop').value,
-            aisleBottom: document.getElementById('aisleBottom').value,
-            rackDepth: document.getElementById('rackDepth').value,
-            bayLength: document.getElementById('bayLength').value,
-            aisleWidth: document.getElementById('aisleWidth').value,
-            levels: document.getElementById('levels').value,
-            levelHeight: document.getElementById('levelHeight').value,
-            palletsPerBay: document.getElementById('palletsPerBay').value,
-            orientation: document.getElementById('orientation').value,
-            rowNumDir: document.getElementById('rowNumDir').value
+            inputs
         });
     }
+
     function pushHistory() {
         if (isRestoring) return;
         const snap = getSnapshot();
         if (undoStack.length > 0 && undoStack[undoStack.length - 1] === snap) return;
         undoStack.push(snap);
-        if (undoStack.length > 30) undoStack.shift();
+        if (undoStack.length > 35) undoStack.shift();
         redoStack = [];
         updateUndoButtons();
     }
@@ -591,12 +607,19 @@
             pillars = s.pillars || [];
             gates = s.gates || [];
             rulers = s.rulers || [];
-            racksEnabled = s.racksEnabled;
+            racksEnabled = s.racksEnabled !== undefined ? s.racksEnabled : true;
             rowShifts = s.rowShifts || {};
+            rackOverrides = s.rackOverrides || {};
             deletedKeys = new Set(s.deletedKeys || []);
-            ['whLength','whWidth','wallHeight','aisleStart','aisleEnd','aisleTop','aisleBottom','rackDepth','bayLength','aisleWidth','levels','levelHeight','palletsPerBay','orientation','rowNumDir'].forEach(k => {
-                if (s[k] !== undefined && document.getElementById(k)) document.getElementById(k).value = s[k];
-            });
+            if (s.inputs) {
+                Object.entries(s.inputs).forEach(([k, val]) => {
+                    const el = document.getElementById(k);
+                    if (!el) return;
+                    if (el.type === 'checkbox') el.checked = Boolean(val);
+                    else el.value = val;
+                });
+            }
+            syncDynamicUI();
             renderGatesList(); renderPillarsList(); renderRoomsList();
             updatePlanner(true);
         } finally {
@@ -679,7 +702,7 @@
         const el = document.getElementById('hintMsg');
         if (currentView === '3d') el.textContent = '3D: ЛКМ — вращать | ПКМ — сдвиг | Колесо — зум';
         else if (rulerMode) el.textContent = 'ЛИНЕЙКА: Кликните А и Б (Shift — по оси) | ПКМ — удалить';
-        else el.textContent = '2D: Колесо — зум | СКМ — сдвиг | ЛКМ — двигать ряды, ворота, зоны | ПКМ — удалить';
+        else el.textContent = '2D: Колесо — зум | СКМ — сдвиг | ЛКМ — двигать ряды, ворота, зоны | ПКМ — удалить/настроить';
     }
 
     function toggleAllRacks() {
@@ -767,20 +790,12 @@
     }
 
     function toggleStorageModeUI() {
-        const mode = document.getElementById('storageMode').value;
-        const fBox = document.getElementById('floorSettingsBox');
-        if (fBox) fBox.style.display = (mode === 'floor' || mode === 'mixed') ? 'flex' : 'none';
-        const mixBox = document.getElementById('mixedSplitBox');
-        if (mixBox) mixBox.style.display = (mode === 'mixed') ? 'flex' : 'none';
-        const mezzBox = document.getElementById('mezzSettingsBox');
-        if (mezzBox) mezzBox.style.display = (mode === 'mezzanine') ? 'flex' : 'none';
+        syncDynamicUI();
         updatePlanner();
     }
 
     function toggleShapeUI() {
-        const shape = document.getElementById('whShape').value;
-        const box = document.getElementById('shapeCutBox');
-        if (box) box.style.display = (shape !== 'rect') ? 'flex' : 'none';
+        syncDynamicUI();
         updatePlanner();
     }
 
@@ -833,7 +848,7 @@
         list.innerHTML = rooms.map(r => {
             const tag = r.storageType === 'floor' ? '📦 Напол.' : (r.storageType === 'building' ? `🏢 Здание ${r.heightZ || 3.5}м` : '🚫 Зона');
             return `<div class="room-item">
-                <span><b style="color:${r.color};text-shadow:0 0 1px #000">■</b> ${r.name} (${r.w}×${r.h}м, ${tag})</span>
+                <span><b style="color:${escapeHtml(r.color)};text-shadow:0 0 1px #000">■</b> ${escapeHtml(r.name)} (${r.w}×${r.h}м, ${tag})</span>
                 <button class="del-btn" onclick="removeRoom(${r.id})">✕</button>
             </div>`;
         }).join('');
@@ -876,8 +891,7 @@
         const subRowDefs = [];
         const pairGap = isFloorBlock ? 0.04 : 0.1;
 
-        // Проверка: не попадает ли линия ряда на колонну (если да — сдвигаем ряд сразу за колонну)
-const hitsPillar = (pos, depth) => {
+        const hitsPillar = (pos, depth) => {
             for (const pl of pillarList) {
                 const plStart = isVert ? pl.x : pl.y;
                 const plEnd = isVert ? (pl.x + pl.w) : (pl.y + pl.h);
@@ -904,7 +918,6 @@ const hitsPillar = (pos, depth) => {
         if (end1 !== null) curAcross = end1 + blockP.aisleWidth;
 
         while (curAcross + blockP.rackDepth <= maxAcross + 0.01) {
-            // Пробуем поставить пару спина-к-спине, а если натыкаемся на колонну — ставим одиночные ряды по обе стороны от неё
             const p1 = hitsPillar(curAcross, blockP.rackDepth);
             const p2 = hitsPillar(curAcross + blockP.rackDepth + pairGap, blockP.rackDepth);
             if (p1 === null && p2 === null && curAcross + 2 * blockP.rackDepth + pairGap + blockP.aisleWidth + blockP.rackDepth <= maxAcross + 0.01) {
@@ -914,7 +927,6 @@ const hitsPillar = (pos, depth) => {
             } else {
                 const endSingle = placeSingleRow(curAcross);
                 if (endSingle === null) break;
-                // Если сразу за колонной есть место для второго ряда пары — ставим его вплотную за колонной без лишнего AST
                 const afterPillar = hitsPillar(endSingle + pairGap, blockP.rackDepth);
                 if (afterPillar !== null && afterPillar + blockP.rackDepth + blockP.aisleWidth + blockP.rackDepth <= maxAcross + 0.01) {
                     subRowDefs.push({ acrossPos: Number(afterPillar.toFixed(2)), type: 'single' });
@@ -924,6 +936,7 @@ const hitsPillar = (pos, depth) => {
                 }
             }
         }
+
         const totalSubRows = subRowDefs.length;
         subRowDefs.forEach((def, idxPos) => {
             const logicalIdx = (numDir === 'rtl') ? (startRowIdx + totalSubRows - idxPos) : (startRowIdx + idxPos + 1);
@@ -973,15 +986,19 @@ const hitsPillar = (pos, depth) => {
 
         return { racks, rowsMeta, nextRowIdx: startRowIdx + totalSubRows };
     }
-
     function calculateLayout(dimX, dimY, p, roomList, pillarList, gateRects, isVertical) {
-        if (!racksEnabled) return { racks: [], rowsMeta: [], rowCount: 0, totalBays: 0, totalFrames: 0, totalBeams: 0, rackPallets: 0, floorPallets: 0, totalPallets: 0, cutRects: [] };
-
         const realW = parseFloat(document.getElementById('whLength').value) || 48;
         const realH = parseFloat(document.getElementById('whWidth').value) || 24;
-        const storageMode = document.getElementById('storageMode') ? document.getElementById('storageMode').value : 'rack';
-
         const cutRects = getShapeCutoutRects(realW, realH);
+
+        if (!racksEnabled) {
+            return {
+                racks: [], rowsMeta: [], rowCount: 0, totalBays: 0, totalFrames: 0, totalBeams: 0,
+                rackPallets: 0, floorPallets: 0, totalPallets: 0, cutRects, rowDetails: {}
+            };
+        }
+
+        const storageMode = document.getElementById('storageMode') ? document.getElementById('storageMode').value : 'rack';
         const allGateAndCutRects = [...gateRects, ...cutRects];
 
         const floorP = {
@@ -1030,7 +1047,6 @@ const hitsPillar = (pos, depth) => {
             }
         }
 
-        // Укладка паллет в зоны с типом "Напольное хранение" (без обрезки краёв, если зона узкая)
         let floorZoneIdx = 0;
         roomList.filter(rm => rm.storageType === 'floor').forEach(rm => {
             const zIsVert = rm.h >= rm.w;
@@ -1057,10 +1073,13 @@ const hitsPillar = (pos, depth) => {
 
         let totalBeams = 0, rackPallets = 0, floorPallets = 0, rackBaysCount = 0;
         const rackRowIds = new Set();
+        const rowDetails = {};
+
         racks.forEach(r => {
             const baseP = r.isFloor ? floorP : (r.isMezzanine ? mezzP : p);
             const eff = getEffectiveBayProps(r, baseP);
             const bayPal = eff.activeLevels * eff.palletsPerBay;
+
             if (r.isFloor) {
                 floorPallets += bayPal;
             } else {
@@ -1069,11 +1088,16 @@ const hitsPillar = (pos, depth) => {
                 const beamLvls = Math.max(0, eff.levels - 1 - eff.tunnel);
                 totalBeams += beamLvls * 2;
                 rackPallets += bayPal;
+
+                if (!rowDetails[r.rowCode]) rowDetails[r.rowCode] = { bays: 0, pallets: 0 };
+                rowDetails[r.rowCode].bays += 1;
+                rowDetails[r.rowCode].pallets += bayPal;
             }
         });
+
         return {
             racks, rowsMeta, rowCount: rackRowIds.size, totalBays: rackBaysCount,
-            totalFrames, totalBeams, rackPallets, floorPallets, totalPallets: rackPallets + floorPallets, cutRects
+            totalFrames, totalBeams, rackPallets, floorPallets, totalPallets: rackPallets + floorPallets, cutRects, rowDetails
         };
     }
 
@@ -1129,10 +1153,11 @@ const hitsPillar = (pos, depth) => {
             btnRacks.className = racksEnabled ? 'btn btn-red' : 'btn btn-green';
         }
 
-        const totalArea = whLength * whWidth;
+        const cutArea = (active.cutRects || []).reduce((acc, cr) => acc + cr.w * cr.h, 0);
+        const totalArea = Math.max(1, whLength * whWidth - cutArea);
         const rackArea = active.racks.reduce((acc, r) => acc + r.w * r.h, 0);
-        const effPct = totalArea > 0 ? ((rackArea / totalArea) * 100).toFixed(1) : '0.0';
-        const density = totalArea > 0 ? (active.totalPallets / totalArea).toFixed(2) : '0.00';
+        const effPct = ((rackArea / totalArea) * 100).toFixed(1);
+        const density = (active.totalPallets / totalArea).toFixed(2);
 
         let astArea = 0;
         if (active.racks.length > 0) {
@@ -1151,13 +1176,15 @@ const hitsPillar = (pos, depth) => {
                 const cur = rowList[i], nxt = rowList[i + 1];
                 const gap = isVert ? (nxt.minX - cur.maxX) : (nxt.minY - cur.maxY);
                 if (gap > 0.5) {
-                    const span = isVert ? Math.max(0, Math.min(cur.maxY, nxt.maxY) - Math.max(cur.minY, nxt.minY)) : Math.max(0, Math.min(cur.maxX, nxt.maxX) - Math.max(cur.minX, nxt.minX));
+                    const span = isVert
+                        ? Math.max(0, Math.min(cur.maxY, nxt.maxY) - Math.max(cur.minY, nxt.minY))
+                        : Math.max(0, Math.min(cur.maxX, nxt.maxX) - Math.max(cur.minX, nxt.minX));
                     astArea += gap * span;
                 }
             }
         }
         const rackPlusAstArea = Math.min(totalArea, rackArea + astArea);
-        const effPctAst = totalArea > 0 ? ((rackPlusAstArea / totalArea) * 100).toFixed(1) : '0.0';
+        const effPctAst = ((rackPlusAstArea / totalArea) * 100).toFixed(1);
         const densityAst = rackPlusAstArea > 0 ? (active.totalPallets / rackPlusAstArea).toFixed(2) : '0.00';
 
         const priceFrame = parseFloat(document.getElementById('priceFrame').value) || 0;
@@ -1189,7 +1216,7 @@ const hitsPillar = (pos, depth) => {
         document.getElementById('statPallets').textContent = `${active.totalPallets.toLocaleString('ru-RU')} паллет`;
 
         lastState = {
-            whTitle, whLength, whWidth, p, active, rooms, pillars, gates, gateRects,
+            whTitle, whLength, whWidth, totalArea, p, active, rooms, pillars, gates, gateRects,
             palletVolume, totalVolumeM3, effPct, density, effPctAst, densityAst, totalBudget, equipCost, installCost, installMode, installVal
         };
         if (!skipHistory) pushHistory();
@@ -1249,17 +1276,15 @@ const hitsPillar = (pos, depth) => {
         if (prevView === '2d') { c2d.style.display = 'block'; view3dEl.style.display = 'none'; draw2D(); }
         else { c2d.style.display = 'none'; view3dEl.style.display = 'block'; draw3D(); }
 
-        const { whTitle, whLength, whWidth, p, active, rooms, pillars, gates, totalBudget, installCost, installMode, installVal } = lastState;
-        const safeTitle = whTitle.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        const rowStats = {};
-        active.racks.forEach(r => { if (!r.isFloor) rowStats[r.rowCode] = (rowStats[r.rowCode] || 0) + 1; });
+        const { whTitle, whLength, whWidth, totalArea, p, active, rooms, gates, totalBudget } = lastState;
+        const safeTitle = escapeHtml(whTitle);
 
-        const rowsHtml = Object.entries(rowStats).map(([code, cnt]) =>
-            `<tr><td>${code}</td><td>${cnt} шт</td><td>${(cnt * p.levels * p.palletsPerBay).toLocaleString('ru-RU')} п/м</td></tr>`
-        ).join('');
+        const rowsHtml = Object.entries(active.rowDetails || {}).map(([code, info]) =>
+            `<tr><td>${escapeHtml(code)}</td><td>${info.bays} шт</td><td>${info.pallets.toLocaleString('ru-RU')} п/м</td></tr>`
+        ).join('') || '<tr><td colspan="3">Стеллажные ряды отсутствуют</td></tr>';
 
         const roomsHtml = rooms.length
-            ? rooms.map(r => `<tr><td>${r.name}</td><td>${r.x}; ${r.y} м</td><td>${r.w} × ${r.h} м</td></tr>`).join('')
+            ? rooms.map(r => `<tr><td>${escapeHtml(r.name)}</td><td>${r.x}; ${r.y} м</td><td>${r.w} × ${r.h} м</td></tr>`).join('')
             : '<tr><td colspan="3">Нет дополнительных зон</td></tr>';
 
         const wallNames = { top: 'Верхняя (Y=0)', bottom: 'Нижняя (Y=max)', left: 'Левая (X=0)', right: 'Правая (X=max)' };
@@ -1287,7 +1312,7 @@ const hitsPillar = (pos, depth) => {
             @media print { @page { size: A4 landscape; margin: 7mm; } }
         </style></head><body>
         <h1>${safeTitle} — Планировка и спецификация (${whLength} × ${whWidth} × ${p.wallHeight} м)</h1>
-        <div class="sub">Дата: ${new Date().toLocaleDateString('ru-RU')} | Стеллажи: <b>${active.rackPallets} п/м</b> | Напольное: <b>${active.floorPallets} п/м</b> | Итого: <b>${active.totalPallets} п/м</b> | Бюджет: <b>${totalBudget.toLocaleString('ru-RU')} ₽</b></div>
+        <div class="sub">Дата: ${new Date().toLocaleDateString('ru-RU')} | Площадь: <b>${totalArea.toFixed(1)} м²</b> | Стеллажи: <b>${active.rackPallets} п/м</b> | Напольное: <b>${active.floorPallets} п/м</b> | Итого: <b>${active.totalPallets} п/м</b> | Бюджет: <b>${totalBudget.toLocaleString('ru-RU')} ₽</b></div>
         <div class="plans">
             <div class="box"><b>2D План</b><img src="${img2d}"></div>
             <div class="box"><b>3D Вид</b><img src="${img3d}"></div>
@@ -1296,7 +1321,7 @@ const hitsPillar = (pos, depth) => {
             <div>
                 <table>
                     <tr><th colspan="2">Спецификация и экономика</th></tr>
-                    <tr><td>Габариты (Д × Ш × В)</td><td><b>${whLength} × ${whWidth} × ${p.wallHeight} м</b></td></tr>
+                    <tr><td>Габариты контура / Площадь</td><td><b>${whLength} × ${whWidth} × ${p.wallHeight} м (${totalArea.toFixed(1)} м²)</b></td></tr>
                     <tr><td>Рядов / Секций (стеллажи)</td><td><b>${active.rowCount} / ${active.totalBays}</b></td></tr>
                     <tr><td>Рамы / Балки</td><td><b>${active.totalFrames} шт / ${active.totalBeams} шт</b></td></tr>
                     <tr><td>Стеллажное хранение</td><td><b>${active.rackPallets} паллет</b></td></tr>
@@ -1314,15 +1339,14 @@ const hitsPillar = (pos, depth) => {
         doc.close();
         setTimeout(() => { printWin.focus(); printWin.print(); }, 250);
     }
-
     function exportJSON() {
         const whTitle = getWhTitle();
         const data = {
-            version: 7, whTitle, racksEnabled, inputs: {},
+            version: 8, whTitle, racksEnabled, inputs: {},
             rooms, pillars, gates, rulers, rowShifts, rackOverrides, deletedKeys: Array.from(deletedKeys)
         };
         document.querySelectorAll('input, select').forEach(el => {
-            if (el.id && !skipAutoBind.includes(el.id)) data.inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value;
+            if (el.id && !SKIP_AUTO_BIND.includes(el.id)) data.inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value;
         });
         const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
         const link = document.createElement('a');
@@ -1348,13 +1372,14 @@ const hitsPillar = (pos, depth) => {
                         else el.value = val;
                     });
                 }
-                if (Array.isArray(data.rooms)) rooms = data.rooms;
-                if (Array.isArray(data.pillars)) pillars = data.pillars;
-                if (Array.isArray(data.gates)) gates = data.gates;
-                if (Array.isArray(data.rulers)) rulers = data.rulers;
-                if (data.rowShifts) rowShifts = data.rowShifts;
-                if (data.rackOverrides) rackOverrides = data.rackOverrides;
-                if (Array.isArray(data.deletedKeys)) deletedKeys = new Set(data.deletedKeys);
+                rooms = Array.isArray(data.rooms) ? data.rooms : [];
+                pillars = Array.isArray(data.pillars) ? data.pillars : [];
+                gates = Array.isArray(data.gates) ? data.gates : [];
+                rulers = Array.isArray(data.rulers) ? data.rulers : [];
+                rowShifts = data.rowShifts || {};
+                rackOverrides = data.rackOverrides || {};
+                deletedKeys = new Set(Array.isArray(data.deletedKeys) ? data.deletedKeys : []);
+                syncDynamicUI();
                 renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
             } catch (err) { alert('Ошибка чтения JSON-файла.'); }
             event.target.value = '';
@@ -1364,13 +1389,13 @@ const hitsPillar = (pos, depth) => {
 
     function exportCSV() {
         if (!lastState) return;
-        const { whTitle, whLength, whWidth, p, active, rooms, pillars, gates, effPct, density, effPctAst, densityAst, totalBudget, installCost, installMode, installVal } = lastState;
+        const { whTitle, whLength, whWidth, totalArea, p, active, totalBudget } = lastState;
         const txt = (val) => `="${String(val).replace(/"/g, '""')}"`;
         const lines = [
             [`Спецификация: ${whTitle}`],
             ['Параметр', 'Значение', 'Ед. изм.'],
-            ['Габариты (Д x Ш x В)', txt(`${whLength} x ${whWidth} x ${p.wallHeight}`), 'м'],
-            ['Площадь склада', whLength * whWidth, 'м²'],
+            ['Габариты контура (Д x Ш x В)', txt(`${whLength} x ${whWidth} x ${p.wallHeight}`), 'м'],
+            ['Полезная площадь склада', Number(totalArea.toFixed(1)), 'м²'],
             ['Рядов / Секций (стеллажи)', txt(`${active.rowCount} / ${active.totalBays}`), 'шт'],
             ['Рамы / Балки', txt(`${active.totalFrames} / ${active.totalBeams}`), 'шт'],
             ['Стеллажное хранение', active.rackPallets, 'п/м'],
@@ -1438,7 +1463,6 @@ const hitsPillar = (pos, depth) => {
         t = Math.max(0, Math.min(1, t));
         return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
     }
-
     c2d.addEventListener('contextmenu', e => {
         e.preventDefault();
         if (!lastState) return;
@@ -1467,6 +1491,7 @@ const hitsPillar = (pos, depth) => {
             if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) { openSecInspector(r); return; }
         }
     });
+
     c2d.addEventListener('mousedown', e => {
         if (!lastState) return;
         if (e.button === 1) { e.preventDefault(); cam2d.panning = true; cam2d.lx = e.clientX; cam2d.ly = e.clientY; c2d.style.cursor = 'grabbing'; return; }
@@ -1711,6 +1736,7 @@ const hitsPillar = (pos, depth) => {
         });
         ctx.restore();
     }
+
     function draw2D() {
         if (!lastState) return;
         const { whLength, whWidth, p, active, rooms, pillars, gates } = lastState;
@@ -1900,9 +1926,19 @@ const hitsPillar = (pos, depth) => {
         ctx.restore();
         ctx.restore();
     }
-
     const view3dEl = document.getElementById('view3dContainer');
     let tScene = null, tCamera = null, tRenderer = null, tControls = null, tWorldGroup = null;
+
+    function dispose3DObject(obj) {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach(m => {
+                if (m.map) m.map.dispose();
+                m.dispose();
+            });
+        }
+    }
 
     function initThreeJS() {
         if (tRenderer || typeof THREE === 'undefined') return;
@@ -2016,13 +2052,16 @@ const hitsPillar = (pos, depth) => {
         if (!tRenderer) return;
         const w = view3dEl.clientWidth || 800, h = view3dEl.clientHeight || 600;
         tCamera.aspect = w / h; tCamera.updateProjectionMatrix(); tRenderer.setSize(w, h);
+
         while (tWorldGroup.children.length > 0) {
             const obj = tWorldGroup.children[0];
             tWorldGroup.remove(obj);
-            if (obj.geometry) obj.geometry.dispose();
+            dispose3DObject(obj);
         }
+
         const { whLength, whWidth, p, active, rooms, pillars, gates } = lastState;
         const cx = whLength / 2, cz = whWidth / 2;
+        const cutRects = active.cutRects || getShapeCutoutRects(whLength, whWidth);
 
         const floorMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.85, metalness: 0.05 });
         const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(whLength, whWidth), floorMat);
@@ -2034,6 +2073,16 @@ const hitsPillar = (pos, depth) => {
             for (let gx = p.gridStep; gx < whLength; gx += p.gridStep) gridPts.push(new THREE.Vector3(gx - cx, 0.01, -cz), new THREE.Vector3(gx - cx, 0.01, cz));
             for (let gz = p.gridStep; gz < whWidth; gz += p.gridStep) gridPts.push(new THREE.Vector3(-cx, 0.01, gz - cz), new THREE.Vector3(cx, 0.01, gz - cz));
             tWorldGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(gridPts), new THREE.LineBasicMaterial({ color: p.gridStep === 1 ? 0xe2e8f0 : 0xcbd5e1 })));
+        }
+
+        if (cutRects.length > 0) {
+            const cutFloorMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.9 });
+            cutRects.forEach(cr => {
+                const cMesh = new THREE.Mesh(new THREE.PlaneGeometry(cr.w + 0.06, cr.h + 0.06), cutFloorMat);
+                cMesh.rotation.x = -Math.PI / 2;
+                cMesh.position.set(cr.x - cx + cr.w / 2, 0.014, cr.y - cz + cr.h / 2);
+                tWorldGroup.add(cMesh);
+            });
         }
 
         rooms.forEach(rm => {
@@ -2091,6 +2140,7 @@ const hitsPillar = (pos, depth) => {
                 tWorldGroup.add(bMesh, bWire, bLbl);
             }
         });
+
         const postW = 0.09, beamH = 0.11, palH = 0.14;
         const postsList = [], beamsHList = [], beamsVList = [], palsList = [], cargosList = [], dummy = new THREE.Object3D();
 
@@ -2204,11 +2254,18 @@ const hitsPillar = (pos, depth) => {
             addWall(whLength, 0, cz, 0);
             addWall(whWidth, -cx, 0, Math.PI / 2);
             addWall(whWidth, cx, 0, Math.PI / 2);
+
+            cutRects.forEach(cr => {
+                addWall(cr.w, cr.x - cx + cr.w / 2, cr.y - cz, 0);
+                addWall(cr.w, cr.x - cx + cr.w / 2, cr.y + cr.h - cz, 0);
+                addWall(cr.h, cr.x - cx, cr.y - cz + cr.h / 2, Math.PI / 2);
+                addWall(cr.h, cr.x + cr.w - cx, cr.y - cz + cr.h / 2, Math.PI / 2);
+            });
         }
 
         addDimLine3D(tWorldGroup, -cx, -cz - 0.9, cx, -cz - 0.9, whLength, 0x475569, '#ffffff', '#94a3b8', '#0f172a');
         addDimLine3D(tWorldGroup, -cx - 0.9, -cz, -cx - 0.9, cz, whWidth, 0x475569, '#ffffff', '#94a3b8', '#0f172a');
-         if (p.showRowGaps && active.racks.length > 0) {
+        if (p.showRowGaps && active.racks.length > 0) {
             const groups3d = {};
             active.racks.forEach(r => {
                 if (!groups3d[r.rowKey]) groups3d[r.rowKey] = { rotated: r.rotated, isFloor: Boolean(r.isFloor), minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h };
@@ -2238,18 +2295,16 @@ const hitsPillar = (pos, depth) => {
         tRenderer.render(tScene, tCamera);
     }
 
-    const skipAutoBind = ['authPassInput', 'roomName', 'roomW', 'roomH', 'roomColor', 'gateWall', 'gatePos', 'gateW', 'gateClear', 'colStepX', 'colStepY', 'colSizePreset', 'palletPreset', 'techPreset', 'jsonFileInput', 'ovLevels', 'ovLevelH', 'ovPalType', 'ovTunnel', 'portalCategory', 'roomStorageType', 'roomAst', 'roomHeightZ'];
     document.querySelectorAll('input, select').forEach(el => {
-        if (!skipAutoBind.includes(el.id)) {
-            el.addEventListener('input', () => updatePlanner());
-            el.addEventListener('change', () => updatePlanner());
-        }
+        if (!el.id || SKIP_AUTO_BIND.includes(el.id)) return;
+        const evtName = (el.tagName === 'SELECT' || el.type === 'checkbox') ? 'change' : 'input';
+        el.addEventListener(evtName, () => updatePlanner());
     });
     window.addEventListener('resize', () => currentView === '2d' ? draw2D() : draw3D());
 
     function buildProjectPayload() {
         const data = {
-            version: 3,
+            version: 8,
             whTitle: getWhTitle(),
             category: document.getElementById('portalCategory').value,
             rooms, pillars, gates, rulers, racksEnabled, rowShifts, rackOverrides,
@@ -2257,7 +2312,7 @@ const hitsPillar = (pos, depth) => {
             inputs: {}
         };
         document.querySelectorAll('input, select').forEach(el => {
-            if (el.id && !skipAutoBind.includes(el.id) && el.id !== 'portalCategory') {
+            if (el.id && !SKIP_AUTO_BIND.includes(el.id)) {
                 data.inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value;
             }
         });
@@ -2270,14 +2325,14 @@ const hitsPillar = (pos, depth) => {
         if (data.category && document.getElementById('portalCategory')) {
             document.getElementById('portalCategory').value = data.category;
         }
-        rooms = data.rooms || [];
-        pillars = data.pillars || [];
-        gates = data.gates || [];
-        rulers = data.rulers || [];
+        rooms = Array.isArray(data.rooms) ? data.rooms : [];
+        pillars = Array.isArray(data.pillars) ? data.pillars : [];
+        gates = Array.isArray(data.gates) ? data.gates : [];
+        rulers = Array.isArray(data.rulers) ? data.rulers : [];
         racksEnabled = data.racksEnabled !== undefined ? data.racksEnabled : true;
         rowShifts = data.rowShifts || {};
         rackOverrides = data.rackOverrides || {};
-        deletedKeys = new Set(data.deletedKeys || []);
+        deletedKeys = new Set(Array.isArray(data.deletedKeys) ? data.deletedKeys : []);
         Object.entries(data.inputs).forEach(([id, val]) => {
             const el = document.getElementById(id);
             if (el) {
@@ -2285,6 +2340,7 @@ const hitsPillar = (pos, depth) => {
                 else el.value = val;
             }
         });
+        syncDynamicUI();
         renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
     }
 
@@ -2327,13 +2383,13 @@ const hitsPillar = (pos, depth) => {
             if (found && found.payload) {
                 applyProjectPayload(found.payload);
             } else {
-                renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
+                syncDynamicUI(); renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
             }
         } catch(e) {
-            renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
+            syncDynamicUI(); renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
         }
     } else {
-        renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
+        syncDynamicUI(); renderGatesList(); renderPillarsList(); renderRoomsList(); updatePlanner();
     }
 </script>
 </body>
