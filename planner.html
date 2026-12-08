@@ -204,7 +204,7 @@
 <div class="main-stage">
     <!-- УЗКИЙ ВЕРТИКАЛЬНЫЙ ДОК ИКОНОК СЛЕВА -->
     <nav class="left-dock">
-        <button class="dock-item active" id="dkBtn_wh" onclick="openToolDrawer('wh', '📐 Помещение и проезды')">
+        <button class="dock-item" id="dkBtn_wh" onclick="openToolDrawer('wh', '📐 Помещение и проезды')">
             <span class="ico">📐</span><span>Склад</span>
         </button>
         <button class="dock-item" id="dkBtn_rack" onclick="openToolDrawer('rack', '🗄️ Стеллажи и техника')">
@@ -229,7 +229,7 @@
     </nav>
 
     <!-- ПЛАВАЮЩАЯ КАРТОЧКА НАСТРОЕК -->
-    <div class="tool-drawer" id="toolDrawer">
+    <div class="tool-drawer collapsed" id="toolDrawer">
         <div class="drawer-head">
             <span id="drawerTitle">📐 Помещение и проезды</span>
             <button class="drawer-close" onclick="closeToolDrawer()" title="Свернуть панель">✕</button>
@@ -533,7 +533,7 @@
     </div>
 </div>
 <script>
-    let activeDockKey = 'wh';
+    let activeDockKey = null;
 
     function openToolDrawer(key, titleText) {
         const drawer = document.getElementById('toolDrawer');
