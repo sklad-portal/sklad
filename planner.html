@@ -1966,6 +1966,10 @@
             const gr = getGateRect(gates[i], lastState.whLength, lastState.whWidth);
             if (mx >= gr.x - 0.3 && mx <= gr.x + gr.w + 0.3 && my >= gr.y - 0.3 && my <= gr.y + gr.h + 0.3) { removeGate(gates[i].id); return; }
         }
+        for (let i = fireHydrants.length - 1; i >= 0; i--) {
+            const hr = getHydrantRect(fireHydrants[i], lastState.whLength, lastState.whWidth);
+            if (mx >= hr.x - 0.3 && mx <= hr.x + hr.w + 0.3 && my >= hr.y - 0.3 && my <= hr.y + hr.h + 0.3) { removeHydrant(fireHydrants[i].id); return; }
+        }
         for (let i = pillars.length - 1; i >= 0; i--) {
             const pl = pillars[i];
             if (mx >= pl.x && mx <= pl.x + pl.w && my >= pl.y && my <= pl.y + pl.h) { removePillar(pl.id); return; }
@@ -2033,6 +2037,23 @@
                 return;
             }
         }
+            for (let i = fireHydrants.length - 1; i >= 0; i--) {
+            const fh = fireHydrants[i];
+            const hr = getHydrantRect(fh, lastState.whLength, lastState.whWidth);
+            if (mx >= hr.x - gateTol && mx <= hr.x + hr.w + gateTol && my >= hr.y - gateTol && my <= hr.y + hr.h + gateTol) {
+                dragMode = 'hydrant'; dragItem = fh;
+                if (fh.place === 'free') {
+                    dragOffset = { x: mx - fh.pos, y: my - fh.y };
+                    c2d.style.cursor = 'move';
+                } else {
+                    const along = (fh.place === 'top' || fh.place === 'bottom') ? mx : my;
+                    dragOffset = { x: along - fh.pos, y: 0 };
+                    c2d.style.cursor = (fh.place === 'top' || fh.place === 'bottom') ? 'ew-resize' : 'ns-resize';
+                }
+                return;
+            }
+        }
+
         for (let i = floorZones.length - 1; i >= 0; i--) {
             const fz = floorZones[i];
             if (mx >= fz.x && mx <= fz.x + fz.w && my >= fz.y && my <= fz.y + fz.h) {
@@ -2103,6 +2124,19 @@
             let nx = Math.max(0, Math.min(lastState.whLength - dragItem.w, Math.round((mx - dragOffset.x) * 2) / 2));
             let ny = Math.max(0, Math.min(lastState.whWidth - dragItem.h, Math.round((my - dragOffset.y) * 2) / 2));
             if (nx !== dragItem.x || ny !== dragItem.y) { dragItem.x = nx; dragItem.y = ny; renderRoomsList(); updatePlanner(true); }
+        }
+                else if (dragMode === 'hydrant') {
+            if (dragItem.place === 'free') {
+                let nx = Math.max(0, Math.min(lastState.whLength, Number((Math.round((mx - dragOffset.x) * 2) / 2).toFixed(1))));
+                let ny = Math.max(0, Math.min(lastState.whWidth, Number((Math.round((my - dragOffset.y) * 2) / 2).toFixed(1))));
+                if (nx !== dragItem.pos || ny !== dragItem.y) { dragItem.pos = nx; dragItem.y = ny; renderHydrantsList(); updatePlanner(true); }
+            } else {
+                const isHorizWall = (dragItem.place === 'top' || dragItem.place === 'bottom');
+                const wallLen = isHorizWall ? lastState.whLength : lastState.whWidth;
+                const along = isHorizWall ? mx : my;
+                let nPos = Math.max(0, Math.min(wallLen, Number((Math.round((along - dragOffset.x) * 2) / 2).toFixed(1))));
+                if (nPos !== dragItem.pos) { dragItem.pos = nPos; renderHydrantsList(); updatePlanner(true); }
+            }
         }
     });
 
