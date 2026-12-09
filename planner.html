@@ -228,6 +228,9 @@
         <button class="dock-item" id="dkBtn_zone" onclick="openToolDrawer('zone', '🏢 Зоны и АБК')">
             <span class="ico">🏢</span><span>Зоны</span>
         </button>
+        <button class="dock-item" id="dkBtn_fire" onclick="openToolDrawer('fire', '🧯 Пожарные гидранты (ПК)')">
+            <span class="ico">🧯</span><span>Пожар</span>
+        </button>
         <div class="dock-sep"></div>
         <button class="dock-item" id="dkBtn_label" onclick="openToolDrawer('label', '🏷️ Генератор этикеток А4')">
             <span class="ico">🏷️</span><span>Этикетки</span>
@@ -449,6 +452,34 @@
                 <div class="rooms-list" id="roomsList"></div>
             </div>
 
+                        <!-- 6Б. ПОЖАРНЫЕ ГИДРАНТЫ (ПК) И ОХРАННАЯ ЗОНА -->
+            <div class="tool-pane" id="dkPane_fire">
+                <div class="sub-label">Пожарный кран / гидрант (двигается мышкой в 2D)</div>
+                <div class="g2">
+                    <div class="inp">
+                        <label>Размещение</label>
+                        <select id="fhPlace">
+                            <option value="top">Верхняя стена (Y=0)</option>
+                            <option value="bottom" selected>Нижняя стена (Y=max)</option>
+                            <option value="left">Левая стена (X=0)</option>
+                            <option value="right">Правая стена (X=max)</option>
+                            <option value="free">В зале / у колонны</option>
+                        </select>
+                    </div>
+                    <div class="inp"><label>Позиция / X (м)</label><input type="number" id="fhPos" value="15" min="0" step="0.5"></div>
+                </div>
+                <div class="g3">
+                    <div class="inp"><label>Коорд. Y (для зала)</label><input type="number" id="fhY" value="12" min="0" step="0.5"></div>
+                    <div class="inp"><label>Зона шир. (м)</label><input type="number" id="fhZoneW" value="2.0" min="0.5" max="10" step="0.5"></div>
+                    <div class="inp"><label>Зона глуб. (м)</label><input type="number" id="fhZoneD" value="2.0" min="0.5" max="10" step="0.5"></div>
+                </div>
+                <div class="g2">
+                    <button class="btn btn-red" onclick="addHydrant()">+ Добавить ПК</button>
+                    <button class="btn btn-outline" onclick="clearHydrants()">Очистить (<span id="fhCount">0</span>)</button>
+                </div>
+                <div class="rooms-list" id="hydrantsList"></div>
+            </div>
+
             <!-- 7. ГЕНЕРАТОР ЭТИКЕТОК А4 В PDF / ПЕЧАТЬ -->
             <div class="tool-pane" id="dkPane_label">
                 <div class="sub-label">Печать адресных этикеток на лист А4</div>
@@ -627,7 +658,7 @@
         activeDockKey = key;
         drawer.classList.remove('collapsed');
         document.getElementById('drawerTitle').textContent = titleText;
-        ['wh', 'rack', 'floor', 'gate', 'col', 'zone', 'label', 'view', 'cost'].forEach(k => {
+        ['wh', 'rack', 'floor', 'gate', 'col', 'zone', 'fire', 'label', 'view', 'cost']
             const btn = document.getElementById('dkBtn_' + k);
             const pane = document.getElementById('dkPane_' + k);
             if (btn) btn.classList.toggle('active', k === key);
@@ -638,7 +669,7 @@
     function closeToolDrawer() {
         activeDockKey = null;
         document.getElementById('toolDrawer').classList.add('collapsed');
-        ['wh', 'rack', 'floor', 'gate', 'col', 'zone', 'label', 'view', 'cost'].forEach(k => {
+        ['wh', 'rack', 'floor', 'gate', 'col', 'zone', 'fire', 'label', 'view', 'cost']
             const btn = document.getElementById('dkBtn_' + k);
             if (btn) btn.classList.remove('active');
         });
@@ -791,6 +822,7 @@
     let floorZones = [];
     let pillars = [];
     let gates = [];
+    let fireHydrants = [];
     let rulers = [];
     let rulerMode = false;
     let rulerStart = null;
