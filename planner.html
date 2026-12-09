@@ -674,25 +674,54 @@
             }
         }
 
+        const C128 = [
+            "11011001100","11001101100","11001100110","10010011000","10010001100","10001001100","10011001000","10011000100","10001100100","11001001000",
+            "11001000100","11000100100","10110011100","10011011100","10011001110","10111001100","10011101100","10011100110","11001110010","11001011100",
+            "11001001110","11011100100","11001110100","11101101110","11101001100","11100101100","11100100110","11101100100","11100110100","11100110010",
+            "11011011000","11011000110","11000110110","10100011000","10001011000","10001000110","10110001000","10001101000","10001100010","11010001000",
+            "11000101000","11000100010","10110111000","10110001110","10001101110","10111011000","10111000110","10001110110","11101110110","11010001110",
+            "11000101110","11011101000","11011100010","11011101110","11101011000","11101000110","11100010110","11101101000","11101100010","11100011010",
+            "11101111010","11001000010","11110001010","10100110000","10100001100","10010110000","10010000110","10000101100","10000100110","10110010000",
+            "10110000100","10011010000","10011000010","10000110100","10000110010","11000010010","11001010000","11110111010","11000010100","10001111010",
+            "10100111100","10010111100","10010011110","10111100100","10011110100","10011110010","11110100100","11110010100","11110010010","11011011110",
+            "11011110110","11110110110","10101111000","10100011110","10001011110","10111101000","10111100010","11110101000","11110100010","10111011110",
+            "10111101110","11101011110","11110101110","11010000100","11010010000","11010011100","1100011101011"
+        ];
+
+        const makeSvgBarcode = (txt) => {
+            if (!showBarcode) return '';
+            const safeTxt = txt.replace(/[^\x20-\x7E]/g, '?');
+            let checksum = 104;
+            const syms =;
+            for (let i = 0; i < safeTxt.length; i++) {
+                const v = safeTxt.charCodeAt(i) - 32;
+                syms.push(v);
+                checksum += v * (i + 1);
+            }
+            syms.push(checksum % 103);
+            syms.push(106);
+
+            const bits = syms.map(s => C128[s] || C128[0]).join('');
+            const quiet = 10;
+            const totalW = bits.length + quiet * 2;
+            const barH = 44;
+            let rects = '';
+            for (let i = 0; i < bits.length; i++) {
+                if (bits[i] === '1') {
+                    rects += `<rect x="${i + quiet}" y="0" width="1.05" height="${barH}" fill="#000000"/>`;
+                }
+            }
+            const svgW = perPage === 1 ? '86%' : (perPage === 2 ? '82%' : '88%');
+            const svgH = perPage === 1 ? '130px' : (perPage === 2 ? '105px' : '74px');
+            return `<svg viewBox="0 0 ${totalW} ${barH}" preserveAspectRatio="none" style="width:${svgW};height:${svgH};margin-top:14px;display:block;">${rects}</svg>`;
+        };
+
         const pages = [];
         for (let i = 0; i < codes.length; i += perPage) {
             pages.push(codes.slice(i, i + perPage));
         }
 
-        const makeBarsHtml = (txt) => {
-            if (!showBarcode) return '';
-            let bars = '';
-            for (let i = 0; i < txt.length; i++) {
-                const code = txt.charCodeAt(i);
-                for (let b = 0; b < 4; b++) {
-                    const w = ((code >> b) & 1) ? 4 : 2;
-                    bars += `<span style="display:inline-block;width:${w}px;height:46px;background:#000;margin-right:2px;"></span>`;
-                }
-            }
-            return `<div style="margin-top:10px;display:flex;justify-content:center;align-items:center;">${bars}</div>`;
-        };
-
-        const fontSize = perPage === 1 ? '110px' : (perPage === 2 ? '76px' : '50px');
+        const fontSize = perPage === 1 ? '115px' : (perPage === 2 ? '82px' : '54px');
         const gridCss = perPage === 1
             ? 'grid-template-columns: 1fr; grid-template-rows: 1fr;'
             : (perPage === 2
@@ -705,7 +734,7 @@
                     <div class="lbl-card">
                         <div class="lbl-sub">АДРЕС ХРАНЕНИЯ</div>
                         <div class="lbl-code" style="font-size:${fontSize};">${c.replace(/</g, '&lt;')}</div>
-                        ${makeBarsHtml(c)}
+                        ${makeSvgBarcode(c)}
                     </div>
                 `).join('')}
             </div>
@@ -716,7 +745,7 @@
         win.document.open();
         win.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>Этикетки А4 (${codes.length} шт)</title>
         <style>
-            * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+            * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             body { background: #e2e8f0; }
             .a4-page {
                 width: 210mm; height: 297mm; background: #fff; margin: 8mm auto; padding: 8mm;
@@ -724,7 +753,7 @@
             }
             .lbl-card {
                 border: 3px solid #0f172a; border-radius: 10px; display: flex; flex-direction: column;
-                align-items: center; justify-content: center; text-align: center; padding: 12px;
+                align-items: center; justify-content: center; text-align: center; padding: 14px;
             }
             .lbl-sub { font-size: 13px; font-weight: 700; color: #64748b; letter-spacing: 2px; margin-bottom: 8px; }
             .lbl-code { font-weight: 900; color: #0f172a; line-height: 1.05; word-break: break-all; }
