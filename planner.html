@@ -658,7 +658,7 @@
         activeDockKey = key;
         drawer.classList.remove('collapsed');
         document.getElementById('drawerTitle').textContent = titleText;
-        ['wh', 'rack', 'floor', 'gate', 'col', 'zone', 'fire', 'label', 'view', 'cost']
+        ['wh', 'rack', 'floor', 'gate', 'col', 'zone', 'fire', 'label', 'view', 'cost'].forEach(k => {
             const btn = document.getElementById('dkBtn_' + k);
             const pane = document.getElementById('dkPane_' + k);
             if (btn) btn.classList.toggle('active', k === key);
@@ -669,7 +669,7 @@
     function closeToolDrawer() {
         activeDockKey = null;
         document.getElementById('toolDrawer').classList.add('collapsed');
-        ['wh', 'rack', 'floor', 'gate', 'col', 'zone', 'fire', 'label', 'view', 'cost']
+        ['wh', 'rack', 'floor', 'gate', 'col', 'zone', 'fire', 'label', 'view', 'cost'].forEach(k => {
             const btn = document.getElementById('dkBtn_' + k);
             if (btn) btn.classList.remove('active');
         });
@@ -843,9 +843,8 @@
         'colStepX', 'colStepY', 'colSizePreset', 'palletPreset', 'techPreset', 'jsonFileInput',
         'ovLevels', 'ovLevelH', 'ovPalType', 'ovTunnel', 'portalCategory', 'roomStorageType', 'roomHeightZ',
         'flName', 'flStackMode', 'flCols', 'flDepth', 'flLevels', 'flPalH', 'flGapEvery', 'flGapWidth', 'flOrient', 'flPalSize',
-        'lblMode', 'lblPerPage', 'lblPrefix', 'lblSuffix', 'lblFrom', 'lblTo', 'lblSingleCode', 'lblShowBarcode'
+        'lblMode', 'lblPerPage', 'lblPrefix', 'lblSuffix', 'lblFrom', 'lblTo', 'lblSingleCode', 'lblShowBarcode', 'fhPlace', 'fhPos', 'fhY', 'fhZoneW', 'fhZoneD'
     ];
-
     const PALLET_TYPES_MAP = {
         EUR: { w: 0.8, d: 1.2, label: 'EUR' },
         FIN: { w: 1.0, d: 1.2, label: 'FIN' },
@@ -1114,6 +1113,42 @@
             </div>
         `).join('');
     }
+        function addHydrant() {
+        const place = document.getElementById('fhPlace').value;
+        const pos = parseFloat(document.getElementById('fhPos').value) || 0;
+        const freeY = parseFloat(document.getElementById('fhY').value) || 6;
+        const zw = Math.max(0.5, parseFloat(document.getElementById('fhZoneW').value) || 2.0);
+        const zd = Math.max(0.5, parseFloat(document.getElementById('fhZoneD').value) || 2.0);
+        fireHydrants.push({ id: Date.now(), place, pos, y: freeY, zw, zd });
+        renderHydrantsList();
+        updatePlanner();
+    }
+    function removeHydrant(id) { fireHydrants = fireHydrants.filter(h => h.id !== id); renderHydrantsList(); updatePlanner(); }
+    function clearHydrants() { fireHydrants = []; renderHydrantsList(); updatePlanner(); }
+
+    function getHydrantRect(fh, whLength, whWidth) {
+        if (fh.place === 'top') return { x: Math.max(0, fh.pos - fh.zw / 2), y: 0, w: fh.zw, h: fh.zd, hx: fh.pos, hy: 0.15 };
+        if (fh.place === 'bottom') return { x: Math.max(0, fh.pos - fh.zw / 2), y: Math.max(0, whWidth - fh.zd), w: fh.zw, h: fh.zd, hx: fh.pos, hy: whWidth - 0.15 };
+        if (fh.place === 'left') return { x: 0, y: Math.max(0, fh.pos - fh.zw / 2), w: fh.zd, h: fh.zw, hx: 0.15, hy: fh.pos };
+        if (fh.place === 'right') return { x: Math.max(0, whLength - fh.zd), y: Math.max(0, fh.pos - fh.zw / 2), w: fh.zd, h: fh.zw, hx: whLength - 0.15, hy: fh.pos };
+        return { x: Math.max(0, fh.pos - fh.zw / 2), y: Math.max(0, fh.y - fh.zd / 2), w: fh.zw, h: fh.zd, hx: fh.pos, hy: fh.y };
+    }
+
+    function renderHydrantsList() {
+        const cntEl = document.getElementById('fhCount');
+        if (cntEl) cntEl.textContent = fireHydrants.length;
+        const list = document.getElementById('hydrantsList');
+        if (!list) return;
+        if (fireHydrants.length === 0) { list.innerHTML = '<div style="font-size:10px;color:#94a3b8;text-align:center;padding:3px;">Нет пожарных гидрантов</div>'; return; }
+        const names = { top: 'Верх', bottom: 'Низ', left: 'Лево', right: 'Право', free: 'Зал' };
+        list.innerHTML = fireHydrants.map((h, i) => `
+            <div class="room-item">
+                <span>🧯 ПК-${i + 1} (${names[h.place]}, ${h.pos}м, зона ${h.zw}×${h.zd}м)</span>
+                <button class="del-btn" onclick="removeHydrant(${h.id})">✕</button>
+            </div>
+        `).join('');
+    }
+
     function toggleFloorDrawMode() {
         floorDrawMode = !floorDrawMode;
         if (floorDrawMode && rulerMode) toggleRulerMode();
