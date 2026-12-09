@@ -692,7 +692,8 @@
             if (!showBarcode) return '';
             const safeTxt = txt.replace(/[^\x20-\x7E]/g, '?');
             let checksum = 104;
-            const syms =;
+            const syms = new Array(1);
+            syms[0] = 104;
             for (let i = 0; i < safeTxt.length; i++) {
                 const v = safeTxt.charCodeAt(i) - 32;
                 syms.push(v);
