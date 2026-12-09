@@ -345,7 +345,7 @@
                     <div class="inp">
                         <label>Укладка вверх</label>
                         <select id="flStackMode">
-                            <option value="pyramid" selected>🔺 Пирамидой (10→8→6)</option>
+                            <option value="pyramid" selected>🔺 Пирамидой </option>
                             <option value="straight">🧱 Столбиком (ровно)</option>
                         </select>
                     </div>
@@ -1126,7 +1126,7 @@
         let palletsPerRowStack = 0;
         const tierBreakdown = [];
         for (let lvl = 0; lvl < fz.levels; lvl++) {
-            const countInLvl = (fz.stackMode === 'pyramid') ? Math.max(0, fz.cols - lvl * 2) : fz.cols;
+            const countInLvl = (fz.stackMode === 'pyramid') ? Math.max(0, fz.cols - lvl) : fz.cols;
             if (countInLvl <= 0) break;
             palletsPerRowStack += countInLvl;
             tierBreakdown.push(countInLvl);
@@ -2721,14 +2721,15 @@
             }
 
             for (let lvl = 0; lvl < fz.levels; lvl++) {
-                const countInLvl = (fz.stackMode === 'pyramid') ? Math.max(0, fz.cols - lvl * 2) : fz.cols;
-                if (countInLvl <= 0) break;
-                const shiftSteps = (fz.stackMode === 'pyramid') ? lvl : 0;
-                const yPal = lvl * fz.palH + 0.01 + palH / 2;
+             const countInLvl = (fz.stackMode === 'pyramid') ? Math.max(0, fz.cols - lvl) : fz.cols;
+            if (countInLvl <= 0) break;
+            const yPal = lvl * fz.palH + 0.01 + palH / 2;
 
-                for (let k = 0; k < countInLvl; k++) {
-                    const baseIdx = k + shiftSteps;
-                    const alongPos = colOffsets[baseIdx] + (fz.stackMode === 'pyramid' && baseIdx + 1 < colOffsets.length ? 0 : 0);
+            for (let k = 0; k < countInLvl; k++) {
+                const alongPos = (fz.stackMode === 'pyramid')
+                    ? ((colOffsets[k] + colOffsets[k + lvl]) / 2)
+                    : colOffsets[k];
+
                     for (let d = 0; d < fz.depth; d++) {
                         const acrossPos = d * m.stepAcross;
                         const pw = fz.orient === 'h' ? fz.palW : fz.palD;
