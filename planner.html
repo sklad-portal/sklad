@@ -1514,6 +1514,7 @@
         const storageMode = document.getElementById('storageMode') ? document.getElementById('storageMode').value : 'rack';
         const allObstacles = [...roomList, ...floorZones];
         const fhRects = fireHydrants.map(fh => getHydrantRect(fh, realW, realH));
+        const fhRects = fireHydrants.map(fh => getHydrantRect(fh, realW, realH));
         const allGateAndCutRects = [...gateRects, ...cutRects, ...fhRects];
 
         const mTiers = Math.max(1, parseInt(document.getElementById('mezzTiers')?.value) || 1);
@@ -2333,6 +2334,31 @@
          ctx.restore();
      });
 
+            fireHydrants.forEach((fh, idx) => {
+            const hr = getHydrantRect(fh, whLength, whWidth);
+            ctx.save();
+            ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
+            ctx.fillRect(ox + hr.x * scale, oy + hr.y * scale, hr.w * scale, hr.h * scale);
+            ctx.strokeStyle = '#dc2626';
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([5, 3]);
+            ctx.strokeRect(ox + hr.x * scale, oy + hr.y * scale, hr.w * scale, hr.h * scale);
+            ctx.setLineDash([]);
+
+            const bx = ox + hr.hx * scale, by = oy + hr.hy * scale;
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(bx - 11, by - 7, 22, 14);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(bx - 11, by - 7, 22, 14);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 8.5px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`ПК${idx + 1}`, bx, by);
+            ctx.restore();
+        });
+
         rooms.forEach(rm => {
             const rx = ox + rm.x * scale, ry = oy + rm.y * scale;
             const rw = rm.w * scale, rh = rm.h * scale;
@@ -2796,6 +2822,27 @@
      });
 
         const postW = 0.09, beamH = 0.11, palH = 0.14;
+        const fhCabMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.25 });
+        const fhZoneMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+        const fhEdgeMat = new THREE.LineBasicMaterial({ color: 0xb91c1c });
+
+        fireHydrants.forEach((fh, idx) => {
+            const hr = getHydrantRect(fh, whLength, whWidth);
+            const zMesh = new THREE.Mesh(new THREE.PlaneGeometry(hr.w, hr.h), fhZoneMat);
+            zMesh.rotation.x = -Math.PI / 2;
+            zMesh.position.set(hr.x - cx + hr.w / 2, 0.019, hr.y - cz + hr.h / 2);
+            const zWire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(hr.w, 0.04, hr.h)), fhEdgeMat);
+            zWire.position.set(hr.x - cx + hr.w / 2, 0.021, hr.y - cz + hr.h / 2);
+
+            const cab = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.85, 0.3), fhCabMat);
+            cab.position.set(hr.hx - cx, 1.35, hr.hy - cz);
+            cab.castShadow = true;
+
+            const lbl = makeFloorLabel3D(`ПК-${idx + 1}`, '#dc2626', '#ffffff', '#ffffff', 0.85, true);
+            lbl.position.set(hr.hx - cx, 2.15, hr.hy - cz);
+            tWorldGroup.add(zMesh, zWire, cab, lbl);
+        });
+
         const postsList = [], beamsHList = [], beamsVList = [], palsList = [], cargosList = [], dummy = new THREE.Object3D();
 
         active.racks.forEach(r => {
