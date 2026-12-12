@@ -72,22 +72,23 @@
         .del-btn { background: #fee2e2; color: var(--danger); border: 1px solid #fecaca; border-radius: 4px; padding: 2px 6px; cursor: pointer; font-size: 10px; font-weight: 700; }
 
         .canvas-pane {
-            flex: 1; position: relative; overflow: auto; display: flex; align-items: center; justify-content: center;
+            flex: 1; position: relative; overflow: auto; display: flex; align-items: flex-start; justify-content: flex-start;
             background: #f8fafc;
             background-image: radial-gradient(#cbd5e1 0.8px, transparent 0.8px);
             background-size: 16px 16px;
-            padding: 24px;
+            padding: 28px; cursor: grab;
         }
+        .canvas-pane:active { cursor: grabbing; }
         #diagramWrap {
             background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;
-            box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08); transform-origin: center center; transition: transform 0.12s;
-            max-width: 100%;
+            box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08); margin: auto; flex-shrink: 0;
         }
         #diagramWrap.dark-theme { background: #0f172a; border-color: #334155; }
+        #mermaidOut svg { max-width: none !important; height: auto; }
         .zoom-bar {
-            position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
-            background: rgba(255,255,255,0.95); border: 1px solid var(--border); border-radius: 8px;
-            padding: 4px 10px; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.1);
+            position: fixed; bottom: 14px; right: 24px; z-index: 25;
+            background: rgba(255,255,255,0.96); border: 1px solid var(--border); border-radius: 8px;
+            padding: 4px 10px; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.12);
             font-size: 12px; font-weight: 700;
         }
     </style>
@@ -181,10 +182,10 @@
         </div>
     </main>
 </div>
-
 <script>
     const FLOW_STORAGE_KEY = 'wh_portal_flowcharts_v1';
     let currentZoom = 1.0;
+    let baseSvgWidth = 0;
     let buildTimer = null;
     let renderTimer = null;
 
@@ -230,7 +231,21 @@
     };
 
     function sanitizeLabel(str) {
-        return String(str || '').replace(/["`]/g, "'").replace(/[[\]{}()<>]/g, ' ').replace(/\s+/g, ' ').trim();
+        const clean = String(str || '').replace(/["`]/g, "'").replace(/[[\]{}()<>]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (clean.length <= 24) return clean;
+        const words = clean.split(' ');
+        const lines = new Array();
+        let cur = '';
+        words.forEach(w => {
+            if ((cur + ' ' + w).trim().length > 22 && cur) {
+                lines.push(cur);
+                cur = w;
+            } else {
+                cur = (cur + ' ' + w).trim();
+            }
+        });
+        if (cur) lines.push(cur);
+        return lines.join('<br>');
     }
 
     function parseRussianLines(rawText) {
@@ -263,7 +278,7 @@
             let body = clean;
             const laneMatch = clean.match(/^([А-ЯЁA-Z][А-ЯЁа-яёA-Za-z0-9\s-]{1,28}):\s*(.+)$/);
             if (laneMatch && !/^https?$/i.test(laneMatch.at(1))) {
-                lane = sanitizeLabel(laneMatch.at(1));
+                lane = sanitizeLabel(laneMatch.at(1)).replace(/<br>/g, ' ');
                 body = laneMatch.at(2);
             }
 
@@ -280,11 +295,10 @@
 
         return steps;
     }
-
     function buildFromText() {
         const raw = document.getElementById('humanInput').value.trim();
         const fmt = document.getElementById('flowFormat').value;
-        const title = sanitizeLabel(document.getElementById('flowTitle').value || 'Процесс');
+        const title = sanitizeLabel(document.getElementById('flowTitle').value || 'Процесс').replace(/<br>/g, ' ');
         const steps = parseRussianLines(raw);
 
         if (steps.length === 0) {
@@ -308,32 +322,32 @@
                 lanes.forEach(l => {
                     code += `    ${l}\n`;
                     byLane[l].forEach(s => {
-                        if (s.type === 'task') code += `      ${s.text}\n`;
+                        if (s.type === 'task') code += `      ${s.text.replace(/<br>/g, ' ')}\n`;
                         else {
-                            code += `      ${s.cond}\n`;
-                            s.yes.forEach(y => code += `        Да: ${y}\n`);
-                            s.no.forEach(n => code += `        Нет: ${n}\n`);
+                            code += `      ${s.cond.replace(/<br>/g, ' ')}\n`;
+                            s.yes.forEach(y => code += `        Да: ${y.replace(/<br>/g, ' ')}\n`);
+                            s.no.forEach(n => code += `        Нет: ${n.replace(/<br>/g, ' ')}\n`);
                         }
                     });
                 });
             } else {
                 steps.forEach(s => {
-                    if (s.type === 'task') code += `    ${s.text}\n`;
+                    if (s.type === 'task') code += `    ${s.text.replace(/<br>/g, ' ')}\n`;
                     else {
-                        code += `    ${s.cond}\n`;
-                        s.yes.forEach(y => code += `      Да: ${y}\n`);
-                        s.no.forEach(n => code += `      Нет: ${n}\n`);
+                        code += `    ${s.cond.replace(/<br>/g, ' ')}\n`;
+                        s.yes.forEach(y => code += `      Да: ${y.replace(/<br>/g, ' ')}\n`);
+                        s.no.forEach(n => code += `      Нет: ${n.replace(/<br>/g, ' ')}\n`);
                     }
                 });
             }
         } else if (fmt === 'timeline') {
             code = `timeline\n  title ${title}\n`;
             steps.forEach((s, idx) => {
-                if (s.type === 'task') code += `  Шаг ${idx + 1} : ${s.text}\n`;
+                if (s.type === 'task') code += `  Шаг ${idx + 1} : ${s.text.replace(/<br>/g, ' ')}\n`;
                 else {
-                    code += `  Проверка : ${s.cond}\n`;
-                    if (s.yes.length) code += `  Если ДА : ${s.yes.join(' → ')}\n`;
-                    if (s.no.length) code += `  Если НЕТ : ${s.no.join(' → ')}\n`;
+                    code += `  Проверка : ${s.cond.replace(/<br>/g, ' ')}\n`;
+                    if (s.yes.length) code += `  Если ДА : ${s.yes.join(' → ').replace(/<br>/g, ' ')}\n`;
+                    if (s.no.length) code += `  Если НЕТ : ${s.no.join(' → ').replace(/<br>/g, ' ')}\n`;
                 }
             });
         } else {
@@ -469,6 +483,8 @@
             const uid = 'mmd_' + Date.now();
             const { svg } = await mermaid.render(uid, code);
             out.innerHTML = svg;
+            baseSvgWidth = 0;
+            applySvgZoom();
         } catch (err) {
             out.innerHTML = `<div style="color:#dc2626;font-size:12px;padding:12px;max-width:460px;">
                 <b>Подсказка по синтаксису:</b> проверьте кавычки или скобки в строке.<br>
@@ -487,16 +503,25 @@
         renderTimer = setTimeout(renderMermaid, 350);
     }
 
-    function changeZoom(delta) {
-        currentZoom = Math.max(0.4, Math.min(2.5, Number((currentZoom + delta).toFixed(2))));
-        document.getElementById('diagramWrap').style.transform = `scale(${currentZoom})`;
+    function applySvgZoom() {
+        const svgEl = document.querySelector('#mermaidOut svg');
+        if (!svgEl) return;
+        if (!baseSvgWidth) {
+            const vb = svgEl.viewBox && svgEl.viewBox.baseVal;
+            baseSvgWidth = (vb && vb.width) ? vb.width : svgEl.getBoundingClientRect().width;
+        }
+        svgEl.style.width = Math.round(baseSvgWidth * currentZoom) + 'px';
         document.getElementById('zoomLbl').textContent = `${Math.round(currentZoom * 100)}%`;
+    }
+
+    function changeZoom(delta) {
+        currentZoom = Math.max(0.4, Math.min(3.5, Number((currentZoom + delta).toFixed(2))));
+        applySvgZoom();
     }
 
     function resetZoom() {
         currentZoom = 1.0;
-        document.getElementById('diagramWrap').style.transform = 'scale(1)';
-        document.getElementById('zoomLbl').textContent = '100%';
+        applySvgZoom();
     }
 
     function loadPreset() {
@@ -618,6 +643,29 @@
     function escapeHtml(str) {
         return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
+
+    const canvasPane = document.querySelector('.canvas-pane');
+    let isPanning = false, panStartX = 0, panStartY = 0, panScrollL = 0, panScrollT = 0;
+
+    canvasPane.addEventListener('mousedown', e => {
+        if (e.button !== 0) return;
+        isPanning = true;
+        panStartX = e.clientX; panStartY = e.clientY;
+        panScrollL = canvasPane.scrollLeft; panScrollT = canvasPane.scrollTop;
+    });
+    window.addEventListener('mousemove', e => {
+        if (!isPanning) return;
+        canvasPane.scrollLeft = panScrollL - (e.clientX - panStartX);
+        canvasPane.scrollTop = panScrollT - (e.clientY - panStartY);
+    });
+    window.addEventListener('mouseup', () => { isPanning = false; });
+
+    canvasPane.addEventListener('wheel', e => {
+        if (e.ctrlKey) {
+            e.preventDefault();
+            changeZoom(e.deltaY > 0 ? -0.15 : 0.15);
+        }
+    }, { passive: false });
 
     window.addEventListener('DOMContentLoaded', () => {
         document.getElementById('humanInput').value = PRESETS.receiving.text;
