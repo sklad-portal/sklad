@@ -360,7 +360,7 @@ SLA: Контроль дедлайна подачи ТС
         const totalW = pad * 2 + laneHeaderW + Math.max(3, steps.length) * colW;
         const totalH = pad * 2 + roles.length * laneH;
 
-        let out = `<svg xmlns="http://w3.org" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
+        let out = `<svg xmlns="http://w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
         out += svgDefs();
         out += `<rect x="${pad}" y="${pad}" width="${totalW - pad * 2}" height="${totalH - pad * 2}" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>`;
 
@@ -410,7 +410,6 @@ SLA: Контроль дедлайна подачи ТС
                  out += `<text x="${(a.x + b.x) / 2}" y="${a.y - 8}" text-anchor="middle" fill="#16a34a" font-size="10" font-weight="800">${escXml(branch.okLabel || 'Успешно')}</text>`;
              }
 
-                out += `<line x1="${a.x + cardW / 2}" y1="${a.y}" x2="${b.x - cardW / 2 - 4}" y2="${b.y}" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrDark)"/>`;
             } else if (b.rIdx > a.rIdx) {
                 const startY = a.y + cardH / 2;
                 const endX = b.x - cardW / 2;
@@ -449,7 +448,7 @@ SLA: Контроль дедлайна подачи ТС
         const totalW = Math.max(680, actors.length * colW + 60);
         const totalH = topY + headH + (steps.length + 2) * rowH + 30;
 
-        let out = `<svg xmlns="http://w3.org" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
+        let out = `<svg xmlns="http://w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
         out += svgDefs();
         out += `<rect x="10" y="10" width="${totalW - 20}" height="${totalH - 20}" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>`;
 
@@ -507,7 +506,7 @@ SLA: Контроль дедлайна подачи ТС
         const totalW = startX + cols * boxW + (cols - 1) * gapX + 60;
         const totalH = startY + rows * boxH + Math.max(0, rows - 1) * gapY + 55;
 
-        let out = `<svg xmlns="http://w3.org" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
+        let out = `<svg xmlns="http://w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
         out += svgDefs();
         out += `<rect x="10" y="10" width="${totalW - 20}" height="${totalH - 20}" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>`;
 
@@ -588,7 +587,7 @@ SLA: Контроль дедлайна подачи ТС
         const totalW = startX + 55 + mainSteps.length * (taskW + gap) + xorW + 90;
         const totalH = slaNote ? 255 : 205;
 
-        let out = `<svg xmlns="http://w3.org" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
+        let out = `<svg xmlns="http://w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
         out += svgDefs();
         out += `<rect x="10" y="10" width="${totalW - 20}" height="${totalH - 20}" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>`;
 
@@ -664,7 +663,7 @@ SLA: Контроль дедлайна подачи ТС
 
         const barColors = ['#2563eb', '#0284c7', '#4f46e5', '#d97706', '#16a34a'];
 
-        let out = `<svg xmlns="http://w3.org" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
+        let out = `<svg xmlns="http://w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
         out += `<rect x="${pad}" y="${pad}" width="${totalW - pad * 2}" height="${totalH - pad * 2}" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>`;
         out += `<rect x="${pad}" y="${pad}" width="${totalW - pad * 2}" height="${headH}" rx="10" fill="#f1f5f9"/>`;
         out += `<text x="${pad + leftColW / 2}" y="${pad + 27}" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="800">Этап процесса</text>`;
