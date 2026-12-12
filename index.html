@@ -154,6 +154,14 @@
                     <div class="card-sub" id="sub_reports1c">Загруженных отчётов: 0</div>
                 </div>
             </div>
+                        <div class="card folder-card" id="pcard_notebook" onclick="location.href='notebook.html'">
+                <button class="hide-item-btn" onclick="event.stopPropagation(); hidePortalCard('pcard_notebook')" title="Скрыть папку">🙈 Скрыть</button>
+                <div class="icon-box" style="background:#fef3c7; border-color:#fde68a;">📝</div>
+                <div class="card-info">
+                    <div class="card-title">Блокнот / Задачник</div>
+                    <div class="card-sub" id="sub_notebook">Активных задач: 0</div>
+                </div>
+            </div>
         </div>
     </section>
 
@@ -685,7 +693,15 @@
     }
 
     update1cFolderCounter();
-
+    function updateNotebookFolderCounter() {
+        try {
+            const list = JSON.parse(localStorage.getItem('wh_portal_notebook_v1') || '[]');
+            const activeCnt = list.filter(t => !t.done).length;
+            const sub = document.getElementById('sub_notebook');
+            if (sub) sub.textContent = activeCnt > 0 ? `Активных задач: ${activeCnt} (всего: ${list.length})` : 'Нет активных задач';
+        } catch (e) {}
+    }
+    updateNotebookFolderCounter();
 </script>
 </body>
 </html>
