@@ -82,6 +82,17 @@
             padding: 4px 10px; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.12);
             font-size: 12px; font-weight: 700;
         }
+        .svg-node { cursor: pointer; transition: opacity 0.15s; }
+        .svg-node:hover { opacity: 0.82; }
+        .node-modal-bg {
+            position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+            display: none; align-items: center; justify-content: center; z-index: 60;
+        }
+        .node-modal {
+            background: #fff; border-radius: 12px; padding: 16px; width: 340px; max-width: 92vw;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22); display: flex; flex-direction: column; gap: 10px;
+        }
+
     </style>
 </head>
 <body>
@@ -151,6 +162,31 @@
             <button class="tb-btn" style="padding:2px 8px;" onclick="resetZoom()">1:1</button>
         </div>
     </main>
+</div>
+<div class="node-modal-bg" id="nodeModalBg" onclick="if(event.target===this) closeNodeModal()">
+    <div class="node-modal">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:13.5px;" id="nmTitle">Редактирование шага</strong>
+            <button class="tb-btn" style="padding:2px 7px;" onclick="closeNodeModal()">✕</button>
+        </div>
+        <div class="inp">
+            <label>Роль / Дорожка / Система</label>
+            <input type="text" id="nmRole" placeholder="Например: Склад / WMS">
+        </div>
+        <div class="inp">
+            <label>Название этапа (текст в блоке)</label>
+            <input type="text" id="nmText" onkeydown="if(event.key==='Enter') applyNodeEdit()">
+        </div>
+        <div class="inp">
+            <label>Плановое время SLA (минут)</label>
+            <input type="text" id="nmDur" placeholder="10">
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:4px;">
+            <button class="tb-btn green" style="justify-content:center;" onclick="applyNodeEdit()">✓ Применить</button>
+            <button class="tb-btn" style="justify-content:center;" onclick="insertStepAfter()">+ Шаг ниже</button>
+        </div>
+        <button class="tb-btn" style="justify-content:center; color:#dc2626; border-color:#fecaca; background:#fef2f2;" onclick="deleteEditedStep()">🗑️ Удалить этот блок</button>
+    </div>
 </div>
 
 <script>
@@ -360,12 +396,20 @@ SLA: Контроль дедлайна подачи ТС
             const b = coords.at(i + 1);
             const isLastGreen = branch && (i === coords.length - 2);
 
-            if (isLastGreen) {
-                const startX = a.x + cardW / 2;
-                const endY = b.y + cardH / 2;
-                out += `<path d="M ${startX} ${a.y} L ${b.x} ${a.y} L ${b.x} ${endY + 4}" fill="none" stroke="#16a34a" stroke-width="1.8" marker-end="url(#arrGreen)"/>`;
-                out += `<text x="${(startX + b.x) / 2}" y="${a.y - 7}" text-anchor="middle" fill="#16a34a" font-size="10.5" font-weight="800">${escXml(branch.okLabel || 'Успешно')}</text>`;
-            } else if (a.rIdx === b.rIdx) {
+                if (isLastGreen && a.rIdx !== b.rIdx) {
+             const startX = a.x + cardW / 2;
+             const goUp = b.rIdx < a.rIdx;
+             const endY = goUp ? (b.y + cardH / 2 + 4) : (b.y - cardH / 2 - 4);
+             out += `<path d="M ${startX} ${a.y} L ${b.x} ${a.y} L ${b.x} ${endY}" fill="none" stroke="#16a34a" stroke-width="1.8" marker-end="url(#arrGreen)"/>`;
+             out += `<text x="${(startX + b.x) / 2}" y="${a.y - 7}" text-anchor="middle" fill="#16a34a" font-size="10.5" font-weight="800">${escXml(branch.okLabel || 'Успешно')}</text>`;
+         } else if (a.rIdx === b.rIdx) {
+             const strokeCol = isLastGreen ? '#16a34a' : '#1e293b';
+             const markerId = isLastGreen ? 'arrGreen' : 'arrDark';
+             out += `<line x1="${a.x + cardW / 2}" y1="${a.y}" x2="${b.x - cardW / 2 - 4}" y2="${b.y}" stroke="${strokeCol}" stroke-width="1.7" marker-end="url(#${markerId})"/>`;
+             if (isLastGreen) {
+                 out += `<text x="${(a.x + b.x) / 2}" y="${a.y - 8}" text-anchor="middle" fill="#16a34a" font-size="10" font-weight="800">${escXml(branch.okLabel || 'Успешно')}</text>`;
+             }
+
                 out += `<line x1="${a.x + cardW / 2}" y1="${a.y}" x2="${b.x - cardW / 2 - 4}" y2="${b.y}" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrDark)"/>`;
             } else if (b.rIdx > a.rIdx) {
                 const startY = a.y + cardH / 2;
@@ -831,6 +875,97 @@ SLA: Контроль дедлайна подачи ТС
         canvasPane.scrollTop = panScrollT - (e.clientY - panStartY);
     });
     window.addEventListener('mouseup', () => { isPanning = false; });
+    let lastModel = null;
+    let editingStepIdx = -1;
+
+    const origParse = parseProcessModel;
+    parseProcessModel = function(rawText) {
+        lastModel = origParse(rawText);
+        return lastModel;
+    };
+
+    document.getElementById('svgHost').addEventListener('click', e => {
+        if (!lastModel || !lastModel.steps.length) return;
+        const svgEl = e.currentTarget.querySelector('svg');
+        if (!svgEl) return;
+        const rect = svgEl.getBoundingClientRect();
+        const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+        const relY = (e.clientY - rect.top) / Math.max(1, rect.height);
+        const fmt = document.getElementById('flowFormat').value;
+
+        let idx = Math.floor(relX * lastModel.steps.length);
+        if (fmt === 'gantt' || fmt === 'sequence') {
+            idx = Math.floor((relY - 0.12) / 0.85 * lastModel.steps.length);
+        }
+        idx = Math.max(0, Math.min(lastModel.steps.length - 1, idx));
+        openNodeModal(idx);
+    });
+
+    function openNodeModal(idx) {
+        if (!lastModel || !lastModel.steps.at(idx)) return;
+        editingStepIdx = idx;
+        const st = lastModel.steps.at(idx);
+        document.getElementById('nmTitle').textContent = `Редактирование шага №${idx + 1}`;
+        document.getElementById('nmRole').value = st.role;
+        document.getElementById('nmText').value = st.text;
+        document.getElementById('nmDur').value = st.dur;
+        document.getElementById('nodeModalBg').style.display = 'flex';
+        document.getElementById('nmText').focus();
+    }
+
+    function closeNodeModal() {
+        document.getElementById('nodeModalBg').style.display = 'none';
+        editingStepIdx = -1;
+    }
+
+    function rebuildTextFromModel() {
+        if (!lastModel) return;
+        const outLines = new Array();
+        lastModel.steps.forEach((s, i) => {
+            const isLastWithBranch = lastModel.branch && (i === lastModel.steps.length - 1);
+            if (isLastWithBranch) {
+                outLines.push(`Если ${lastModel.branch.cond} -> ${lastModel.branch.errAction}`);
+                outLines.push(`Иначе -> ${s.role}: ${s.text} (~${s.dur} мин)`);
+            } else {
+                outLines.push(`${s.role}: ${s.text} (~${s.dur} мин)`);
+            }
+            if (lastModel.slaNote && i === lastModel.slaStepIdx) {
+                outLines.push(`SLA: ${lastModel.slaNote}`);
+            }
+        });
+        document.getElementById('humanInput').value = outLines.join('\n');
+        renderSelectedDiagram();
+    }
+
+    function applyNodeEdit() {
+        if (editingStepIdx < 0 || !lastModel) return;
+        const st = lastModel.steps.at(editingStepIdx);
+        st.role = document.getElementById('nmRole').value.trim() || 'Основной процесс';
+        st.text = document.getElementById('nmText').value.trim() || 'Этап';
+        st.dur = Math.max(1, parseInt(document.getElementById('nmDur').value, 10) || 10);
+        closeNodeModal();
+        rebuildTextFromModel();
+    }
+
+    function insertStepAfter() {
+        if (editingStepIdx < 0 || !lastModel) return;
+        const cur = lastModel.steps.at(editingStepIdx);
+        lastModel.steps.splice(editingStepIdx + 1, 0, {
+            num: editingStepIdx + 2,
+            role: cur.role,
+            text: 'Новый этап процесса',
+            dur: 10
+        });
+        closeNodeModal();
+        rebuildTextFromModel();
+    }
+
+    function deleteEditedStep() {
+        if (editingStepIdx < 0 || !lastModel || lastModel.steps.length <= 1) return;
+        lastModel.steps.splice(editingStepIdx, 1);
+        closeNodeModal();
+        rebuildTextFromModel();
+    }
 
     document.getElementById('humanInput').value = PRESETS.order.text;
     renderSavedList();
