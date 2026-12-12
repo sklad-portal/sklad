@@ -3,8 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Авто-генератор блок-схем и BPMN 2.0 PRO</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js" defer></script>
+    <title>Генератор схем процессов и BPMN 2.0 PRO</title>
     <script src="cloud-sync.js"></script>
     <style>
         :root {
@@ -28,12 +27,11 @@
             display: inline-flex; align-items: center; gap: 4px; text-decoration: none; transition: 0.15s; white-space: nowrap;
         }
         .tb-btn:hover { background: #e2e8f0; border-color: var(--border); }
-        .tb-btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
         .tb-btn.green { background: var(--success); color: #fff; border-color: var(--success); }
         .tb-btn.purple { background: #7c3aed; color: #fff; border-color: #7c3aed; }
         .tb-btn.dark { background: #0f172a; color: #fff; border-color: #0f172a; }
         .title-inp {
-            width: 210px; font-size: 13px; font-weight: 700; color: var(--text);
+            width: 220px; font-size: 13px; font-weight: 700; color: var(--text);
             border: 1px solid transparent; background: #f8fafc; padding: 4px 8px; border-radius: 6px;
         }
         .title-inp:hover, .title-inp:focus { border-color: var(--primary); background: #fff; outline: none; }
@@ -44,7 +42,6 @@
             display: flex; flex-direction: column; overflow-y: auto; padding: 12px; gap: 10px;
         }
         .sec-lbl { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-        .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
         .inp { display: flex; flex-direction: column; gap: 3px; }
         label { font-size: 11px; color: var(--muted); font-weight: 600; }
         select, textarea, input[type="text"] {
@@ -53,18 +50,14 @@
         }
         select:focus, textarea:focus, input[type="text"]:focus { outline: none; border-color: var(--primary); }
         textarea#humanInput {
-            min-height: 220px; resize: vertical; line-height: 1.45; font-size: 13px;
+            min-height: 230px; resize: vertical; line-height: 1.45; font-size: 13px;
             background: #f8fafc; border-color: #cbd5e1;
-        }
-        textarea#codeInput {
-            min-height: 140px; resize: vertical; font-family: ui-monospace, monospace; font-size: 11.5px;
-            background: #0f172a; color: #e2e8f0; border-color: #334155;
         }
         .hint-box {
             background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 8px 10px;
-            font-size: 11px; color: #1e3a8a; line-height: 1.4;
+            font-size: 11px; color: #1e3a8a; line-height: 1.45;
         }
-        .saved-list { display: flex; flex-direction: column; gap: 5px; max-height: 150px; overflow-y: auto; }
+        .saved-list { display: flex; flex-direction: column; gap: 5px; max-height: 160px; overflow-y: auto; }
         .saved-item {
             display: flex; justify-content: space-between; align-items: center; gap: 6px;
             background: #f8fafc; border: 1px solid var(--border-light); padding: 6px 8px; border-radius: 6px; font-size: 11.5px;
@@ -80,11 +73,9 @@
         }
         .canvas-pane:active { cursor: grabbing; }
         #diagramWrap {
-            background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;
+            background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 24px;
             box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08); margin: auto; flex-shrink: 0;
         }
-        #diagramWrap.dark-theme { background: #0f172a; border-color: #334155; }
-        #mermaidOut svg { max-width: none !important; height: auto; }
         .zoom-bar {
             position: fixed; bottom: 14px; right: 24px; z-index: 25;
             background: rgba(255,255,255,0.96); border: 1px solid var(--border); border-radius: 8px;
@@ -98,14 +89,14 @@
 <header class="topbar">
     <div class="tb-group">
         <a href="index.html" class="tb-btn">← Портал</a>
-        <input type="text" id="flowTitle" class="title-inp" value="Регламент приёмки товара" placeholder="Название схемы...">
+        <input type="text" id="flowTitle" class="title-inp" value="Обработка складского наряда" placeholder="Название схемы...">
         <div class="tb-divider"></div>
-        <select id="presetSelect" onchange="loadPreset()" style="width:190px; font-weight:600;">
+        <select id="presetSelect" onchange="loadPreset()" style="width:205px; font-weight:600;">
             <option value="">📋 Шаблоны процессов...</option>
-            <option value="receiving">🚚 Приёмка товара (BPMN 2.0)</option>
-            <option value="shipping">📦 Отбор и отгрузка (YMS)</option>
+            <option value="order">📦 Обработка наряда (как в PDF)</option>
+            <option value="receiving">🚚 Приёмка товара на РРЦ</option>
+            <option value="shipping">🚛 Отбор и отгрузка (YMS)</option>
             <option value="defect">⚠️ Работа с браком и ТОРГ-2</option>
-            <option value="inventory">🔍 Инвентаризация в WMS</option>
         </select>
     </div>
 
@@ -116,55 +107,34 @@
         <button class="tb-btn green" onclick="exportFlowSVG()">SVG ↓</button>
     </div>
 </header>
-
 <div class="workspace">
     <aside class="left-pane">
-        <div class="g2">
-            <div class="inp">
-                <label>Формат схемы</label>
-                <select id="flowFormat" onchange="buildFromText()">
-                    <option value="bpmn" selected>🔷 BPMN 2.0 (Пулы и шлюзы)</option>
-                    <option value="td">⬇️ Алгоритм сверху вниз</option>
-                    <option value="lr">➡️ Поток слева направо</option>
-                    <option value="zones">🗂️ По зонам / участкам</option>
-                    <option value="mindmap">🧠 Интеллект-карта (Mindmap)</option>
-                    <option value="timeline">⏱️ Пошаговый таймлайн</option>
-                </select>
-            </div>
-            <div class="inp">
-                <label>Стиль оформления</label>
-                <select id="flowTheme" onchange="renderMermaid()">
-                    <option value="default" selected>🔵 Деловой синий</option>
-                    <option value="neutral">⬜ Строгий для печати (Ч/Б)</option>
-                    <option value="forest">🟢 Складской зелёный</option>
-                    <option value="dark">🌙 Тёмная тема</option>
-                </select>
-            </div>
+        <div class="inp">
+            <label>Выберите формат диаграммы (5 вариантов)</label>
+            <select id="flowFormat" onchange="renderSelectedDiagram()" style="font-weight:700; background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;">
+                <option value="swimlane" selected>1. Swimlane-диаграмма (Дорожки ролей)</option>
+                <option value="sequence">2. Sequence Diagram (Обмен данными)</option>
+                <option value="state">3. State Machine (Статусы документа)</option>
+                <option value="bpmn">4. BPMN 2.0 (Таймер SLA и шлюз XOR)</option>
+                <option value="gantt">5. Timeline / Gantt (Нормативы SLA)</option>
+            </select>
         </div>
 
         <div class="inp">
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <label style="color:#0f172a; font-weight:700;">Опишите процесс обычными словами:</label>
-                <button class="tb-btn" style="padding:2px 7px; font-size:10.5px;" onclick="buildFromText()">▶ Построить</button>
+                <button class="tb-btn" style="padding:2px 7px; font-size:10.5px;" onclick="renderSelectedDiagram()">▶ Обновить</button>
             </div>
-            <textarea id="humanInput" oninput="scheduleBuild()" placeholder="Пишите шаги простыми словами..."></textarea>
+            <textarea id="humanInput" oninput="scheduleRender()" placeholder="Пишите шаги простыми словами..."></textarea>
         </div>
 
         <div class="hint-box">
             <b>Как писать словами (понимает любую форму):</b><br>
-            • <b>Роли (дорожки BPMN):</b> <code>Кладовщик: Приёмка по ТСД</code><br>
-            • <b>Условия и развилки:</b> <code>Если брак есть -> Акт ТОРГ-2</code><br>
-            • <b>Ветка «Нет»:</b> <code>Иначе -> Размещение в ячейку</code><br>
-            • <b>Цепочки в одну строку:</b> <code>КПП -> Док -> Выгрузка</code>
+            • <b>Роли (дорожки):</b> <code>Диспетчер: Создаем наряд (~10 мин)</code><br>
+            • <b>Таймер SLA:</b> <code>SLA: Контроль SLA (Уведомление)</code><br>
+            • <b>Условие / Возврат:</b> <code>Если ошибка -> Возврат на шаг 3</code><br>
+            • <b>Успешный выход:</b> <code>Иначе -> Окончание работ</code>
         </div>
-
-        <details style="border:1px solid var(--border-light); border-radius:8px; padding:6px 8px; background:#f8fafc;">
-            <summary style="font-size:11px; font-weight:700; color:var(--muted); cursor:pointer;">🛠️ Тонкая ручная правка структуры (код схемы)</summary>
-            <div style="margin-top:6px; display:flex; flex-direction:column; gap:5px;">
-                <textarea id="codeInput" oninput="scheduleRenderOnly()"></textarea>
-                <span style="font-size:10px; color:var(--muted);">Здесь можно вручную поправить любую стрелку или подпись.</span>
-            </div>
-        </details>
 
         <div class="sec-lbl" style="margin-top:2px;">Сохранённые схемы (<span id="savedCount">0</span>)</div>
         <div class="saved-list" id="savedList"></div>
@@ -172,7 +142,7 @@
 
     <main class="canvas-pane">
         <div id="diagramWrap">
-            <div id="mermaidOut"></div>
+            <div id="svgHost"></div>
         </div>
         <div class="zoom-bar">
             <button class="tb-btn" style="padding:2px 8px;" onclick="changeZoom(-0.15)">−</button>
@@ -182,62 +152,62 @@
         </div>
     </main>
 </div>
+
 <script>
     const FLOW_STORAGE_KEY = 'wh_portal_flowcharts_v1';
     let currentZoom = 1.0;
-    let baseSvgWidth = 0;
-    let buildTimer = null;
+    let baseSvgW = 0;
     let renderTimer = null;
 
     const PRESETS = {
+        order: {
+            title: 'Обработка складского наряда',
+            text: `Диспетчер: Создаем наряд (~10 мин)
+ERP: Обработка ERP (~10 мин)
+Склад / WMS: Обработка WMS (~30 мин)
+SLA: Контроль SLA (Уведомление)
+Контроль: Проверка WMS (~15 мин)
+Если ошибка или расхождение -> Возврат в обработку WMS
+Иначе -> ERP: Окончание работ (~5 мин)`
+        },
         receiving: {
-            title: 'Приёмка товара на РРЦ (BPMN 2.0)',
-            text: `Охрана КПП: Прибытие ТС и проверка пропуска
-Диспетчер: Проверка ТТН и назначение доковых ворот
-Водитель: Постановка машины на док
-Кладовщик: Снятие пломбы и выгрузка паллет
-Если пломба или упаковка нарушена -> Оформление акта ТОРГ-2 -> Перемещение в карантин
-Иначе -> Поштучный пересчёт по ТСД -> Печать этикеток и размещение в ячейки хранения
-Система WMS: Приёмка завершена`
+            title: 'Приёмка товара на РРЦ',
+            text: `Охрана КПП: Прибытие ТС и проверка пропуска (~5 мин)
+Диспетчер: Проверка ТТН и назначение ворот (~10 мин)
+Склад / WMS: Выгрузка и приёмка по ТСД (~40 мин)
+SLA: Контроль времени выгрузки (1 час)
+Контроль: Проверка пломбы и качества (~15 мин)
+Если брак или пересорт -> Оформление акта ТОРГ-2 и карантин
+Иначе -> Размещение паллет в ячейки (~20 мин)`
         },
         shipping: {
-            title: 'Отбор, контроль и отгрузка (YMS)',
-            text: `Система WMS: Получение заказа на отгрузку
-Комплектовщик: Отбор товара по ТСД в зоне хранения
-Контролёр ОТК: Проверка собранного заказа на столе контроля
-Если выявлен пересорт или недостача -> Возврат на доукомплектацию
-Иначе -> Стрейчевание паллеты и маркировка -> Перемещение в зону экспедиции
-Диспетчер: Погрузка в ТС и передача УПД водителю
-Отгрузка завершена`
+            title: 'Отбор и отгрузка заказа (YMS)',
+            text: `ERP: Передача заказа на отгрузку (~5 мин)
+Склад / WMS: Отбор товара по ТСД (~35 мин)
+SLA: Контроль дедлайна подачи ТС
+Контроль: Проверка собранной паллеты (~10 мин)
+Если недостача -> Возврат на доукомплектацию
+Иначе -> Диспетчер: Погрузка в ТС и печать УПД (~15 мин)`
         },
         defect: {
-            title: 'Обработка брака и пересорта',
-            text: `Обнаружение повреждения товара на складе
-Фотофиксация брака и блокировка ячейки в WMS
-Перемещение товара в зону изолятора брака
-Если брак по вине поставщика -> Претензия и возврат поставщику
-Иначе -> Комиссионное списание товара
-Учёт остатков обновлён`
-        },
-        inventory: {
-            title: 'Проведение инвентаризации в WMS',
-            text: `Формирование задания на пересчёт в WMS
-Блокировка операций в проверяемой зоне
-Первый пересчёт ячеек по ТСД
-Если расхождений нет -> Подтверждение остатков и открытие зоны
-Иначе -> Контрольный пересчёт старшим смены -> Корректировка остатков в 1С и WMS
-Инвентаризация завершена`
+            title: 'Работа с браком и пересортом',
+            text: `Склад / WMS: Обнаружение и фотофиксация брака (~10 мин)
+Склад / WMS: Блокировка ячейки в WMS (~5 мин)
+Контроль: Перемещение в изолятор брака (~15 мин)
+Если вина поставщика -> Претензия и возврат поставщику
+Иначе -> ERP: Комиссионное списание товара (~20 мин)`
         }
     };
+    function escXml(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
 
-    function sanitizeLabel(str) {
-        const clean = String(str || '').replace(/["`]/g, "'").replace(/[[\]{}()<>]/g, ' ').replace(/\s+/g, ' ').trim();
-        if (clean.length <= 24) return clean;
-        const words = clean.split(' ');
+    function wrapWords(text, maxChars) {
+        const words = String(text || '').trim().split(/\s+/);
         const lines = new Array();
         let cur = '';
         words.forEach(w => {
-            if ((cur + ' ' + w).trim().length > 22 && cur) {
+            if ((cur + ' ' + w).trim().length > maxChars && cur) {
                 lines.push(cur);
                 cur = w;
             } else {
@@ -245,283 +215,495 @@
             }
         });
         if (cur) lines.push(cur);
-        return lines.join('<br>');
+        return lines;
     }
 
-    function parseRussianLines(rawText) {
+    function parseProcessModel(rawText) {
         const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         const steps = new Array();
-        let lastCondIdx = -1;
+        let slaNote = '';
+        let slaStepIdx = -1;
+        let branch = null;
+        let lastRole = 'Основной процесс';
 
         lines.forEach(line => {
             let clean = line.replace(/^(?:шаг\s*\d+[:.)-]|\d+[:.)-])\s*/i, '').trim();
 
-            const ifMatch = clean.match(/^(?:если|в\s+случае|при\s+условии|когда)\s+(.+?)(?:\s*(?:->|=>|—|:|,?\s*то)\s*(.+))?$/i);
+            const slaMatch = clean.match(/^sla\s*[:—-]\s*(.+)$/i);
+            if (slaMatch) {
+                slaNote = slaMatch.at(1).trim();
+                slaStepIdx = Math.max(0, steps.length - 1);
+                return;
+            }
+
+            const ifMatch = clean.match(/^(?:если|в\s+случае|при)\s+(.+?)(?:\s*(?:->|=>|—|:|,?\s*то)\s*(.+))?$/i);
             if (ifMatch) {
-                const condText = sanitizeLabel(ifMatch.at(1).replace(/\?+$/, '') + '?');
-                const yesChain = ifMatch.at(2)
-                    ? ifMatch.at(2).split(/\s*(?:->|=>|\bзатем\b|\bдалее\b)\s*/i).map(sanitizeLabel).filter(Boolean)
-                    : new Array();
-                steps.push({ type: 'cond', cond: condText, yes: yesChain, no: new Array(), lane: 'Процесс' });
-                lastCondIdx = steps.length - 1;
+                const cond = ifMatch.at(1).replace(/\?+$/, '').trim();
+                const errAct = ifMatch.at(2) ? ifMatch.at(2).trim() : 'Возврат на доработку';
+                branch = { cond, errLabel: cond, errAction: errAct, okLabel: 'Успешно', okAction: '' };
                 return;
             }
 
             const elseMatch = clean.match(/^(?:иначе|в\s+противном\s+случае|если\s+нет|нет)\s*(?:->|=>|:|,)?\s*(.+)$/i);
-            if (elseMatch && lastCondIdx >= 0) {
-                const noChain = elseMatch.at(1).split(/\s*(?:->|=>|\bзатем\b|\bдалее\b)\s*/i).map(sanitizeLabel).filter(Boolean);
-                steps.at(lastCondIdx).no = noChain;
+            if (elseMatch) {
+                let body = elseMatch.at(1).trim();
+                let role = lastRole;
+                const rm = body.match(/^([А-ЯЁA-Z][А-ЯЁа-яёA-Za-z0-9\s/-]{1,26}):\s*(.+)$/);
+                if (rm) { role = rm.at(1).trim(); body = rm.at(2).trim(); lastRole = role; }
+
+                let dur = 10;
+                const dm = body.match(/\(?\s*~?\s*(\d+)\s*(?:мин|m)\s*\)?/i);
+                if (dm) { dur = parseInt(dm.at(1), 10) || 10; body = body.replace(dm.at(0), '').trim(); }
+
+                steps.push({ num: steps.length + 1, role, text: body, dur });
+                if (branch) branch.okAction = body;
                 return;
             }
 
-            let lane = 'Основной процесс';
+            let role = lastRole;
             let body = clean;
-            const laneMatch = clean.match(/^([А-ЯЁA-Z][А-ЯЁа-яёA-Za-z0-9\s-]{1,28}):\s*(.+)$/);
-            if (laneMatch && !/^https?$/i.test(laneMatch.at(1))) {
-                lane = sanitizeLabel(laneMatch.at(1)).replace(/<br>/g, ' ');
-                body = laneMatch.at(2);
+            const roleMatch = clean.match(/^([А-ЯЁA-Z][А-ЯЁа-яёA-Za-z0-9\s/-]{1,26}):\s*(.+)$/);
+            if (roleMatch && !/^https?$/i.test(roleMatch.at(1))) {
+                role = roleMatch.at(1).trim();
+                body = roleMatch.at(2).trim();
+                lastRole = role;
             }
 
-            const parts = body.split(/\s*(?:->|=>|\bзатем\b|\bпосле\s+этого\b|\bдалее\b)\s*/i).map(sanitizeLabel).filter(Boolean);
-            parts.forEach(part => {
-                if (part.endsWith('?')) {
-                    steps.push({ type: 'cond', cond: part, yes: new Array(), no: new Array(), lane });
-                    lastCondIdx = steps.length - 1;
-                } else {
-                    steps.push({ type: 'task', text: part, lane });
-                }
-            });
+            let dur = 10;
+            const durMatch = body.match(/\(?\s*~?\s*(\d+)\s*(?:мин|m)\s*\)?/i);
+            if (durMatch) {
+                dur = parseInt(durMatch.at(1), 10) || 10;
+                body = body.replace(durMatch.at(0), '').trim();
+            }
+
+            steps.push({ num: steps.length + 1, role, text: body, dur });
         });
 
-        return steps;
+        return { steps, slaNote, slaStepIdx, branch };
     }
-    function buildFromText() {
+
+    const PALETTE = [
+        { main: '#0f172a', soft: '#f1f5f9', border: '#334155' },
+        { main: '#0284c7', soft: '#f0f9ff', border: '#0284c7' },
+        { main: '#4338ca', soft: '#eef2ff', border: '#4338ca' },
+        { main: '#059669', soft: '#ecfdf5', border: '#059669' },
+        { main: '#d97706', soft: '#fffbeb', border: '#d97706' }
+    ];
+
+    function svgDefs() {
+        return `<defs>
+            <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e293b"/>
+            </marker>
+            <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+            </marker>
+            <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
+            </marker>
+            <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+            </marker>
+        </defs>`;
+    }
+
+    function renderSvgTextLines(lines, x, startY, lineH, fill, fontSize, weight = '700') {
+        return lines.map((ln, idx) =>
+            `<text x="${x}" y="${startY + idx * lineH}" text-anchor="middle" fill="${fill}" font-size="${fontSize}" font-weight="${weight}">${escXml(ln)}</text>`
+        ).join('');
+    }
+    function buildSwimlaneSVG(model) {
+        const { steps, branch } = model;
+        const roles = new Array();
+        steps.forEach(s => { if (!roles.includes(s.role)) roles.push(s.role); });
+
+        const laneHeaderW = 46;
+        const laneH = 104;
+        const colW = 195;
+        const pad = 20;
+        const totalW = pad * 2 + laneHeaderW + Math.max(3, steps.length) * colW;
+        const totalH = pad * 2 + roles.length * laneH;
+
+        let out = `<svg xmlns="http://w3.org" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
+        out += svgDefs();
+        out += `<rect x="${pad}" y="${pad}" width="${totalW - pad * 2}" height="${totalH - pad * 2}" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>`;
+
+        roles.forEach((roleName, rIdx) => {
+            const y = pad + rIdx * laneH;
+            const col = PALETTE.at(rIdx % PALETTE.length);
+            out += `<rect x="${pad}" y="${y}" width="${laneHeaderW}" height="${laneH}" fill="${col.main}"/>`;
+            out += `<rect x="${pad + laneHeaderW}" y="${y}" width="${totalW - pad * 2 - laneHeaderW}" height="${laneH}" fill="${rIdx % 2 === 1 ? '#f8fafc' : '#ffffff'}" stroke="#e2e8f0" stroke-width="1"/>`;
+            const cx = pad + laneHeaderW / 2 + 4;
+            const cy = y + laneH / 2;
+            out += `<text x="${cx}" y="${cy}" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="800" transform="rotate(-90 ${cx} ${cy})">${escXml(roleName)}</text>`;
+        });
+
+        const coords = new Array();
+        const cardW = 152, cardH = 56;
+
+        steps.forEach((s, idx) => {
+            const rIdx = roles.indexOf(s.role);
+            const cx = pad + laneHeaderW + idx * colW + colW / 2;
+            const cy = pad + rIdx * laneH + laneH / 2;
+            const isFinal = (idx === steps.length - 1) && branch;
+            const col = isFinal ? PALETTE.at(3) : PALETTE.at(rIdx % PALETTE.length);
+            coords.push({ x: cx, y: cy, rIdx });
+
+            out += `<rect x="${cx - cardW / 2}" y="${cy - cardH / 2}" width="${cardW}" height="${cardH}" rx="8" fill="${col.soft}" stroke="${col.border}" stroke-width="1.8"/>`;
+            const lines = wrapWords(`${s.num}. ${s.text}`, 18).slice(0, 3);
+            const startY = cy - ((lines.length - 1) * 14) / 2 + 4;
+            out += renderSvgTextLines(lines, cx, startY, 14, col.main, 11.5, '700');
+        });
+
+        for (let i = 0; i < coords.length - 1; i++) {
+            const a = coords.at(i);
+            const b = coords.at(i + 1);
+            const isLastGreen = branch && (i === coords.length - 2);
+
+            if (isLastGreen) {
+                const startX = a.x + cardW / 2;
+                const endY = b.y + cardH / 2;
+                out += `<path d="M ${startX} ${a.y} L ${b.x} ${a.y} L ${b.x} ${endY + 4}" fill="none" stroke="#16a34a" stroke-width="1.8" marker-end="url(#arrGreen)"/>`;
+                out += `<text x="${(startX + b.x) / 2}" y="${a.y - 7}" text-anchor="middle" fill="#16a34a" font-size="10.5" font-weight="800">${escXml(branch.okLabel || 'Успешно')}</text>`;
+            } else if (a.rIdx === b.rIdx) {
+                out += `<line x1="${a.x + cardW / 2}" y1="${a.y}" x2="${b.x - cardW / 2 - 4}" y2="${b.y}" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrDark)"/>`;
+            } else if (b.rIdx > a.rIdx) {
+                const startY = a.y + cardH / 2;
+                const endX = b.x - cardW / 2;
+                out += `<path d="M ${a.x} ${startY} L ${a.x} ${b.y} L ${endX - 4} ${b.y}" fill="none" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrDark)"/>`;
+            } else {
+                const startY = a.y - cardH / 2;
+                const endX = b.x - cardW / 2;
+                out += `<path d="M ${a.x} ${startY} L ${a.x} ${b.y} L ${endX - 4} ${b.y}" fill="none" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrDark)"/>`;
+            }
+        }
+
+        if (branch && coords.length >= 3) {
+            const chk = coords.at(coords.length - 2);
+            const prev = coords.at(coords.length - 3);
+            const loopX = chk.x - cardW / 2 - 36;
+            const startX = chk.x - cardW / 2;
+            const endX = prev.x - cardW / 2;
+            out += `<path d="M ${startX} ${chk.y} L ${loopX} ${chk.y} L ${loopX} ${prev.y} L ${endX - 4} ${prev.y}" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrRed)"/>`;
+            out += `<text x="${loopX - 8}" y="${(chk.y + prev.y) / 2}" text-anchor="end" fill="#dc2626" font-size="10.5" font-weight="700">Ошибка</text>`;
+        }
+
+        out += '</svg>';
+        return out;
+    }
+
+    function buildSequenceSVG(model) {
+        const { steps, branch } = model;
+        const actors = new Array();
+        steps.forEach(s => { if (!actors.includes(s.role)) actors.push(s.role); });
+
+        const colW = 240;
+        const topY = 24;
+        const headH = 38;
+        const headW = 156;
+        const rowH = 54;
+        const totalW = Math.max(680, actors.length * colW + 60);
+        const totalH = topY + headH + (steps.length + 2) * rowH + 30;
+
+        let out = `<svg xmlns="http://w3.org" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
+        out += svgDefs();
+        out += `<rect x="10" y="10" width="${totalW - 20}" height="${totalH - 20}" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>`;
+
+        const actorX = {};
+        actors.forEach((act, idx) => {
+            const cx = 30 + idx * colW + colW / 2;
+            actorX[act] = cx;
+            const col = PALETTE.at(idx % PALETTE.length);
+            out += `<line x1="${cx}" y1="${topY + headH}" x2="${cx}" y2="${totalH - 28}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5,4"/>`;
+            out += `<rect x="${cx - headW / 2}" y="${topY}" width="${headW}" height="${headH}" rx="7" fill="${col.main}"/>`;
+            out += `<text x="${cx}" y="${topY + 23}" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">${escXml(act)}</text>`;
+        });
+
+        let curY = topY + headH + 36;
+        steps.forEach((s, idx) => {
+            const curX = actorX[s.role];
+            const prevRole = idx > 0 ? steps.at(idx - 1).role : actors.at(0);
+            const fromX = actorX[prevRole];
+            const col = PALETTE.at(actors.indexOf(s.role) % PALETTE.length);
+
+            out += `<rect x="${curX - 7}" y="${curY - 12}" width="14" height="${rowH - 12}" rx="2" fill="${col.soft}" stroke="${col.border}" stroke-width="1.5"/>`;
+
+            if (fromX !== curX) {
+                const dir = curX > fromX ? 1 : -1;
+                const x1 = fromX + dir * 7;
+                const x2 = curX - dir * 11;
+                out += `<line x1="${x1}" y1="${curY}" x2="${x2}" y2="${curY}" stroke="#1e293b" stroke-width="1.7" marker-end="url(#arrDark)"/>`;
+                out += `<text x="${(x1 + x2) / 2}" y="${curY - 7}" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700">${escXml(`${s.num}. ${s.text}`)}</text>`;
+            } else {
+                out += `<path d="M ${curX + 7} ${curY - 6} L ${curX + 46} ${curY - 6} L ${curX + 46} ${curY + 14} L ${curX + 11} ${curY + 14}" fill="none" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrDark)"/>`;
+                out += `<text x="${curX + 54}" y="${curY + 7}" text-anchor="start" fill="#0f172a" font-size="11" font-weight="700">${escXml(`${s.num}. ${s.text}`)}</text>`;
+            }
+            curY += rowH;
+        });
+
+        const firstX = actorX[actors.at(0)];
+        const lastX = actorX[steps.at(steps.length - 1).role];
+        if (firstX !== lastX) {
+            const dir = firstX < lastX ? -1 : 1;
+            out += `<line x1="${lastX + dir * 7}" y1="${curY}" x2="${firstX - dir * 11}" y2="${curY}" stroke="#16a34a" stroke-width="1.7" stroke-dasharray="5,4" marker-end="url(#arrGreen)"/>`;
+            out += `<text x="${(firstX + lastX) / 2}" y="${curY - 7}" text-anchor="middle" fill="#16a34a" font-size="11" font-weight="800">Статус: ${escXml(branch ? branch.okLabel : 'Выполнено')}</text>`;
+        }
+
+        out += '</svg>';
+        return out;
+    }
+
+    function buildStateSVG(model) {
+        const { steps, branch } = model;
+        const cols = 3;
+        const boxW = 165, boxH = 66;
+        const gapX = 95, gapY = 90;
+        const startX = 95, startY = 45;
+        const rows = Math.ceil(steps.length / cols);
+        const totalW = startX + cols * boxW + (cols - 1) * gapX + 60;
+        const totalH = startY + rows * boxH + Math.max(0, rows - 1) * gapY + 55;
+
+        let out = `<svg xmlns="http://w3.org" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
+        out += svgDefs();
+        out += `<rect x="10" y="10" width="${totalW - 20}" height="${totalH - 20}" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>`;
+
+        const pos = new Array();
+        steps.forEach((s, idx) => {
+            const r = Math.floor(idx / cols);
+            const cRaw = idx % cols;
+            const c = (r % 2 === 0) ? cRaw : (cols - 1 - cRaw);
+            const x = startX + c * (boxW + gapX);
+            const y = startY + r * (boxH + gapY);
+            pos.push({ x, y, r, c });
+        });
+
+        const p0 = pos.at(0);
+        out += `<circle cx="${p0.x - 46}" cy="${p0.y + boxH / 2}" r="11" fill="#0f172a"/>`;
+        out += `<line x1="${p0.x - 35}" y1="${p0.y + boxH / 2}" x2="${p0.x - 4}" y2="${p0.y + boxH / 2}" stroke="#1e293b" stroke-width="1.8" marker-end="url(#arrDark)"/>`;
+
+        steps.forEach((s, idx) => {
+            const { x, y } = pos.at(idx);
+            const isLast = idx === steps.length - 1;
+            const col = isLast ? PALETTE.at(3) : PALETTE.at((idx + 1) % PALETTE.length);
+
+            out += `<rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="10" fill="${col.soft}" stroke="${col.border}" stroke-width="1.8"/>`;
+            out += `<text x="${x + boxW / 2}" y="${y + 22}" text-anchor="middle" fill="${col.main}" font-size="11" font-weight="800">СТАТУС ${idx + 1}</text>`;
+            const lines = wrapWords(s.text, 20).slice(0, 2);
+            out += renderSvgTextLines(lines, x + boxW / 2, y + 40, 14, col.main, 11.5, '600');
+        });
+
+        for (let i = 0; i < pos.length - 1; i++) {
+            const a = pos.at(i);
+            const b = pos.at(i + 1);
+            const lblLines = wrapWords(steps.at(i + 1).role, 14).slice(0, 2);
+
+            if (a.r === b.r) {
+                const goRight = b.x > a.x;
+                const x1 = goRight ? (a.x + boxW) : a.x;
+                const x2 = goRight ? (b.x - 4) : (b.x + boxW + 4);
+                const my = a.y + boxH / 2;
+                out += `<line x1="${x1}" y1="${my}" x2="${x2}" y2="${my}" stroke="#1e293b" stroke-width="1.7" marker-end="url(#arrDark)"/>`;
+                out += renderSvgTextLines(lblLines, (x1 + x2) / 2, my - 18, 12, '#0f172a', 10, '700');
+            } else {
+                const mx = a.x + boxW / 2;
+                const y1 = a.y + boxH;
+                const y2 = b.y - 4;
+                out += `<line x1="${mx}" y1="${y1}" x2="${mx}" y2="${y2}" stroke="#1e293b" stroke-width="1.7" marker-end="url(#arrDark)"/>`;
+                out += renderSvgTextLines(lblLines, mx + 48, (y1 + y2) / 2 - 4, 12, '#0f172a', 10, '700');
+            }
+        }
+
+        if (branch && pos.length >= 3) {
+            const fromP = pos.at(pos.length - 2);
+            const toP = pos.at(Math.max(0, pos.length - 4));
+            const lx = Math.min(fromP.x, toP.x) - 24;
+            out += `<path d="M ${fromP.x} ${fromP.y + boxH / 2} L ${lx} ${fromP.y + boxH / 2} L ${lx} ${toP.y + boxH / 2} L ${toP.x - 4} ${toP.y + boxH / 2}" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrRed)"/>`;
+            out += `<text x="${lx - 6}" y="${(fromP.y + toP.y + boxH) / 2}" text-anchor="end" fill="#dc2626" font-size="10" font-weight="700">Возврат</text>`;
+        }
+
+        const pLast = pos.at(pos.length - 1);
+        const endCx = pLast.x - 44;
+        const endCy = pLast.y + boxH / 2;
+        out += `<line x1="${pLast.x}" y1="${endCy}" x2="${endCx + 16}" y2="${endCy}" stroke="#1e293b" stroke-width="1.7" marker-end="url(#arrDark)"/>`;
+        out += `<circle cx="${endCx}" cy="${endCy}" r="12" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>`;
+        out += `<circle cx="${endCx}" cy="${endCy}" r="6.5" fill="#0f172a"/>`;
+
+        out += '</svg>';
+        return out;
+    }
+
+    function buildBpmnSVG(model) {
+        const { steps, slaNote, slaStepIdx, branch } = model;
+        const hasXor = Boolean(branch);
+        const mainSteps = hasXor && steps.length > 1 ? steps.slice(0, steps.length - 1) : steps;
+        const finalStep = hasXor && steps.length > 1 ? steps.at(steps.length - 1) : { text: 'Окончание работ' };
+
+        const taskW = 132, taskH = 64, gap = 46;
+        const startX = 56, cy = 115;
+        const xorW = hasXor ? 92 : 0;
+        const totalW = startX + 55 + mainSteps.length * (taskW + gap) + xorW + 90;
+        const totalH = slaNote ? 255 : 205;
+
+        let out = `<svg xmlns="http://w3.org" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
+        out += svgDefs();
+        out += `<rect x="10" y="10" width="${totalW - 20}" height="${totalH - 20}" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>`;
+
+        out += `<circle cx="${startX}" cy="${cy}" r="18" fill="#ecfdf5" stroke="#16a34a" stroke-width="2.5"/>`;
+        out += `<text x="${startX}" y="${cy + 34}" text-anchor="middle" fill="#16a34a" font-size="11" font-weight="700">Старт</text>`;
+
+        let prevRightX = startX + 18;
+        const taskCenters = new Array();
+
+        mainSteps.forEach((s, idx) => {
+            const x = prevRightX + gap;
+            const y = cy - taskH / 2;
+            const col = PALETTE.at((idx + 1) % PALETTE.length);
+            taskCenters.push({ x: x + taskW / 2, y: cy, left: x, right: x + taskW });
+
+            out += `<line x1="${prevRightX}" y1="${cy}" x2="${x - 4}" y2="${cy}" stroke="#1e293b" stroke-width="1.8" marker-end="url(#arrDark)"/>`;
+            out += `<rect x="${x}" y="${y}" width="${taskW}" height="${taskH}" rx="10" fill="${col.soft}" stroke="${col.border}" stroke-width="2"/>`;
+            const lines = wrapWords(s.text, 16).slice(0, 3);
+            const sy = cy - ((lines.length - 1) * 14) / 2 + 4;
+            out += renderSvgTextLines(lines, x + taskW / 2, sy, 14, col.main, 11.5, '700');
+
+            if (slaNote && idx === slaStepIdx) {
+                const tx = x + taskW / 2;
+                const ty = y + taskH;
+                out += `<circle cx="${tx}" cy="${ty}" r="11" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>`;
+                out += `<text x="${tx}" y="${ty + 3.5}" text-anchor="middle" fill="#b45309" font-size="10" font-weight="800">L</text>`;
+                out += `<line x1="${tx}" y1="${ty + 11}" x2="${tx}" y2="${ty + 42}" stroke="#d97706" stroke-width="1.6" marker-end="url(#arrAmber)"/>`;
+                out += `<rect x="${tx - 72}" y="${ty + 46}" width="144" height="36" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>`;
+                const sLines = wrapWords(slaNote, 20).slice(0, 2);
+                out += renderSvgTextLines(sLines, tx, ty + 61, 13, '#b45309', 10.5, '700');
+            }
+
+            prevRightX = x + taskW;
+        });
+
+        if (hasXor) {
+            const gx = prevRightX + gap + 22;
+            const r = 22;
+            out += `<line x1="${prevRightX}" y1="${cy}" x2="${gx - r - 4}" y2="${cy}" stroke="#1e293b" stroke-width="1.8" marker-end="url(#arrDark)"/>`;
+            out += `<polygon points="${gx},${cy - r} ${gx + r},${cy} ${gx},${cy + r} ${gx - r},${cy}" fill="#fffbeb" stroke="#d97706" stroke-width="2.2"/>`;
+            out += `<text x="${gx}" y="${cy + 5}" text-anchor="middle" fill="#b45309" font-size="15" font-weight="800">✕</text>`;
+
+            const backTarget = taskCenters.at(Math.max(0, taskCenters.length - 2));
+            const topLoopY = cy - taskH / 2 - 36;
+            out += `<path d="M ${gx} ${cy - r} L ${gx} ${topLoopY} L ${backTarget.x} ${topLoopY} L ${backTarget.x} ${cy - taskH / 2 - 4}" fill="none" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#arrRed)"/>`;
+            out += `<text x="${(gx + backTarget.x) / 2}" y="${topLoopY - 7}" text-anchor="middle" fill="#dc2626" font-size="11" font-weight="700">${escXml(branch.errAction || branch.cond)}</text>`;
+
+            prevRightX = gx + r;
+        }
+
+        const endX = prevRightX + gap + 18;
+        out += `<line x1="${prevRightX}" y1="${cy}" x2="${endX - 22}" y2="${cy}" stroke="#16a34a" stroke-width="1.8" marker-end="url(#arrGreen)"/>`;
+        if (hasXor) {
+            out += `<text x="${(prevRightX + endX - 18) / 2}" y="${cy - 8}" text-anchor="middle" fill="#16a34a" font-size="11" font-weight="800">ОК</text>`;
+        }
+        out += `<circle cx="${endX}" cy="${cy}" r="18" fill="#fef2f2" stroke="#dc2626" stroke-width="4"/>`;
+        const endLines = wrapWords(finalStep.text, 14).slice(0, 2);
+        out += renderSvgTextLines(endLines, endX, cy + 34, 13, '#0f172a', 11, '700');
+
+        out += '</svg>';
+        return out;
+    }
+
+    function buildGanttSVG(model) {
+        const { steps } = model;
+        const leftColW = 240;
+        const colW = 128;
+        const headH = 44;
+        const rowH = 54;
+        const pad = 16;
+        const totalW = pad * 2 + leftColW + steps.length * colW;
+        const totalH = pad * 2 + headH + steps.length * rowH;
+
+        const barColors = ['#2563eb', '#0284c7', '#4f46e5', '#d97706', '#16a34a'];
+
+        let out = `<svg xmlns="http://w3.org" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`;
+        out += `<rect x="${pad}" y="${pad}" width="${totalW - pad * 2}" height="${totalH - pad * 2}" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>`;
+        out += `<rect x="${pad}" y="${pad}" width="${totalW - pad * 2}" height="${headH}" rx="10" fill="#f1f5f9"/>`;
+        out += `<text x="${pad + leftColW / 2}" y="${pad + 27}" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="800">Этап процесса</text>`;
+
+        let accMin = 0;
+        steps.forEach((s, idx) => {
+            const x = pad + leftColW + idx * colW;
+            const nextMin = accMin + s.dur;
+            out += `<line x1="${x}" y1="${pad}" x2="${x}" y2="${totalH - pad}" stroke="#e2e8f0" stroke-width="1"/>`;
+            out += `<text x="${x + colW / 2}" y="${pad + 27}" text-anchor="middle" fill="#475569" font-size="11.5" font-weight="700">${accMin}–${nextMin} мин</text>`;
+            accMin = nextMin;
+        });
+
+        steps.forEach((s, idx) => {
+            const y = pad + headH + idx * rowH;
+            const isLast = idx === steps.length - 1;
+            const barFill = isLast ? '#16a34a' : barColors.at(idx % (barColors.length - 1));
+            out += `<line x1="${pad}" y1="${y}" x2="${totalW - pad}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
+            out += `<text x="${pad + 18}" y="${y + rowH / 2 + 4}" text-anchor="start" fill="#0f172a" font-size="12" font-weight="700">${escXml(`${s.num}. ${s.text}`)}</text>`;
+
+            const bx = pad + leftColW + idx * colW + 12;
+            const bw = colW - 24;
+            const by = y + 11;
+            const bh = rowH - 22;
+            out += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" fill="${barFill}"/>`;
+            const barLbl = isLast ? `~${s.dur} мин (Финал)` : `~${s.dur} мин`;
+            out += `<text x="${bx + bw / 2}" y="${by + bh / 2 + 4}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800">${escXml(barLbl)}</text>`;
+        });
+
+        out += '</svg>';
+        return out;
+    }
+
+    function renderSelectedDiagram() {
         const raw = document.getElementById('humanInput').value.trim();
         const fmt = document.getElementById('flowFormat').value;
-        const title = sanitizeLabel(document.getElementById('flowTitle').value || 'Процесс').replace(/<br>/g, ' ');
-        const steps = parseRussianLines(raw);
+        const host = document.getElementById('svgHost');
 
-        if (steps.length === 0) {
-            document.getElementById('codeInput').value = 'flowchart TD\n  A(["Введите шаги слева..."])';
-            renderMermaid();
+        if (!raw) {
+            host.innerHTML = '<div style="padding:30px;color:#64748b;font-size:13px;">Опишите шаги процесса слева...</div>';
             return;
         }
 
-        let code = '';
+        const model = parseProcessModel(raw);
+        if (!model.steps.length) return;
 
-        if (fmt === 'mindmap') {
-            code = `mindmap\n  root((${title}))\n`;
-            const byLane = {};
-            steps.forEach(s => {
-                const l = s.lane || 'Этапы';
-                if (!byLane[l]) byLane[l] = new Array();
-                byLane[l].push(s);
-            });
-            const lanes = Object.keys(byLane);
-            if (lanes.length > 1) {
-                lanes.forEach(l => {
-                    code += `    ${l}\n`;
-                    byLane[l].forEach(s => {
-                        if (s.type === 'task') code += `      ${s.text.replace(/<br>/g, ' ')}\n`;
-                        else {
-                            code += `      ${s.cond.replace(/<br>/g, ' ')}\n`;
-                            s.yes.forEach(y => code += `        Да: ${y.replace(/<br>/g, ' ')}\n`);
-                            s.no.forEach(n => code += `        Нет: ${n.replace(/<br>/g, ' ')}\n`);
-                        }
-                    });
-                });
-            } else {
-                steps.forEach(s => {
-                    if (s.type === 'task') code += `    ${s.text.replace(/<br>/g, ' ')}\n`;
-                    else {
-                        code += `    ${s.cond.replace(/<br>/g, ' ')}\n`;
-                        s.yes.forEach(y => code += `      Да: ${y.replace(/<br>/g, ' ')}\n`);
-                        s.no.forEach(n => code += `      Нет: ${n.replace(/<br>/g, ' ')}\n`);
-                    }
-                });
-            }
-        } else if (fmt === 'timeline') {
-            code = `timeline\n  title ${title}\n`;
-            steps.forEach((s, idx) => {
-                if (s.type === 'task') code += `  Шаг ${idx + 1} : ${s.text.replace(/<br>/g, ' ')}\n`;
-                else {
-                    code += `  Проверка : ${s.cond.replace(/<br>/g, ' ')}\n`;
-                    if (s.yes.length) code += `  Если ДА : ${s.yes.join(' → ').replace(/<br>/g, ' ')}\n`;
-                    if (s.no.length) code += `  Если НЕТ : ${s.no.join(' → ').replace(/<br>/g, ' ')}\n`;
-                }
-            });
-        } else {
-            const isBpmn = fmt === 'bpmn';
-            const dir = (fmt === 'lr' || isBpmn) ? 'LR' : 'TD';
-            const lines = new Array();
-            lines.push(`flowchart ${dir}`);
+        let svgCode = '';
+        if (fmt === 'swimlane') svgCode = buildSwimlaneSVG(model);
+        else if (fmt === 'sequence') svgCode = buildSequenceSVG(model);
+        else if (fmt === 'state') svgCode = buildStateSVG(model);
+        else if (fmt === 'bpmn') svgCode = buildBpmnSVG(model);
+        else svgCode = buildGanttSVG(model);
 
-            if (isBpmn) {
-                lines.push('  classDef startEvt fill:#dcfce7,stroke:#16a34a,stroke-width:2.5px,color:#0f172a;');
-                lines.push('  classDef endEvt fill:#fee2e2,stroke:#0f172a,stroke-width:4px,color:#0f172a;');
-                lines.push('  classDef taskNode fill:#eff6ff,stroke:#2563eb,stroke-width:1.8px,color:#0f172a;');
-                lines.push('  classDef gwNode fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#0f172a;');
-            }
-
-            let idNum = 1;
-            const nextId = () => 'N' + (idNum++);
-            const laneNodes = {};
-            const addToLane = (lane, defStr) => {
-                if (!laneNodes[lane]) laneNodes[lane] = new Array();
-                laneNodes[lane].push(defStr);
-            };
-
-            let prevNodes = new Array();
-
-            if (isBpmn) {
-                const startId = nextId();
-                const firstLane = steps.at(0).lane || 'Основной процесс';
-                addToLane(firstLane, `${startId}(("Старт")):::startEvt`);
-                prevNodes = new Array();
-                prevNodes.push(startId);
-            }
-
-            steps.forEach((s, idx) => {
-                const isLast = idx === steps.length - 1;
-                const lane = s.lane || 'Основной процесс';
-
-                if (s.type === 'task') {
-                    const nid = nextId();
-                    const shape = isBpmn ? `${nid}["${s.text}"]:::taskNode` : `${nid}("${s.text}")`;
-                    addToLane(lane, shape);
-                    prevNodes.forEach(p => lines.push(`  ${p} --> ${nid}`));
-                    prevNodes = new Array();
-                    prevNodes.push(nid);
-                } else if (s.type === 'cond') {
-                    const gid = nextId();
-                    const gwLabel = isBpmn ? `✕ ${s.cond}` : s.cond;
-                    const gwShape = isBpmn ? `${gid}{"${gwLabel}"}:::gwNode` : `${gid}{"${gwLabel}"}`;
-                    addToLane(lane, gwShape);
-                    prevNodes.forEach(p => lines.push(`  ${p} --> ${gid}`));
-
-                    const branchEnds = new Array();
-                    if (s.yes.length > 0) {
-                        let lastY = gid;
-                        s.yes.forEach((yTxt, yIdx) => {
-                            const yid = nextId();
-                            const yShape = isBpmn ? `${yid}["${yTxt}"]:::taskNode` : `${yid}("${yTxt}")`;
-                            addToLane(lane, yShape);
-                            lines.push(yIdx === 0 ? `  ${lastY} -->|"Да"| ${yid}` : `  ${lastY} --> ${yid}`);
-                            lastY = yid;
-                        });
-                        branchEnds.push(lastY);
-                    } else {
-                        branchEnds.push(gid);
-                    }
-
-                    if (s.no.length > 0) {
-                        let lastN = gid;
-                        s.no.forEach((nTxt, nIdx) => {
-                            const nid = nextId();
-                            const nShape = isBpmn ? `${nid}["${nTxt}"]:::taskNode` : `${nid}("${nTxt}")`;
-                            addToLane(lane, nShape);
-                            lines.push(nIdx === 0 ? `  ${lastN} -->|"Нет"| ${nid}` : `  ${lastN} --> ${nid}`);
-                            lastN = nid;
-                        });
-                        branchEnds.push(lastN);
-                    } else if (s.yes.length > 0) {
-                        branchEnds.push(gid);
-                    }
-
-                    prevNodes = branchEnds;
-                }
-
-                if (isLast && isBpmn) {
-                    const endId = nextId();
-                    addToLane(lane, `${endId}((("Финиш"))):::endEvt`);
-                    prevNodes.forEach(p => lines.push(`  ${p} --> ${endId}`));
-                }
-            });
-
-            const laneNames = Object.keys(laneNodes);
-            const useSubgraphs = (fmt === 'zones' || isBpmn) && laneNames.length > 1;
-            const defs = new Array();
-
-            if (useSubgraphs) {
-                laneNames.forEach((ln, idx) => {
-                    defs.push(`  subgraph SG${idx} ["${ln}"]`);
-                    laneNodes[ln].forEach(d => defs.push(`    ${d}`));
-                    defs.push('  end');
-                });
-            } else {
-                laneNames.forEach(ln => {
-                    laneNodes[ln].forEach(d => defs.push(`  ${d}`));
-                });
-            }
-
-            code = [lines.at(0), ...defs, ...lines.slice(1)].join('\n');
-        }
-
-        document.getElementById('codeInput').value = code;
-        renderMermaid();
-    }
-    async function renderMermaid() {
-        const code = document.getElementById('codeInput').value.trim();
-        const theme = document.getElementById('flowTheme').value || 'default';
-        const wrap = document.getElementById('diagramWrap');
-        const out = document.getElementById('mermaidOut');
-
-        wrap.classList.toggle('dark-theme', theme === 'dark');
-
-        if (typeof mermaid === 'undefined') {
-            setTimeout(renderMermaid, 200);
-            return;
-        }
-
-        try {
-            mermaid.initialize({
-                startOnLoad: false,
-                theme: theme,
-                securityLevel: 'loose',
-                flowchart: { curve: 'basis', padding: 16 }
-            });
-            const uid = 'mmd_' + Date.now();
-            const { svg } = await mermaid.render(uid, code);
-            out.innerHTML = svg;
-            baseSvgWidth = 0;
-            applySvgZoom();
-        } catch (err) {
-            out.innerHTML = `<div style="color:#dc2626;font-size:12px;padding:12px;max-width:460px;">
-                <b>Подсказка по синтаксису:</b> проверьте кавычки или скобки в строке.<br>
-                <span style="color:#64748b;font-size:11px;">${escapeHtml(err.message || '')}</span>
-            </div>`;
-        }
+        host.innerHTML = svgCode;
+        baseSvgW = 0;
+        applyZoom();
     }
 
-    function scheduleBuild() {
-        clearTimeout(buildTimer);
-        buildTimer = setTimeout(buildFromText, 300);
-    }
-
-    function scheduleRenderOnly() {
+    function scheduleRender() {
         clearTimeout(renderTimer);
-        renderTimer = setTimeout(renderMermaid, 350);
+        renderTimer = setTimeout(renderSelectedDiagram, 200);
     }
 
-    function applySvgZoom() {
-        const svgEl = document.querySelector('#mermaidOut svg');
+    function applyZoom() {
+        const svgEl = document.querySelector('#svgHost svg');
         if (!svgEl) return;
-        if (!baseSvgWidth) {
-            const vb = svgEl.viewBox && svgEl.viewBox.baseVal;
-            baseSvgWidth = (vb && vb.width) ? vb.width : svgEl.getBoundingClientRect().width;
+        if (!baseSvgW) {
+            baseSvgW = parseFloat(svgEl.getAttribute('width')) || 700;
         }
-        svgEl.style.width = Math.round(baseSvgWidth * currentZoom) + 'px';
+        const baseH = parseFloat(svgEl.getAttribute('height')) || 300;
+        svgEl.style.width = Math.round(baseSvgW * currentZoom) + 'px';
+        svgEl.style.height = Math.round(baseH * currentZoom) + 'px';
         document.getElementById('zoomLbl').textContent = `${Math.round(currentZoom * 100)}%`;
     }
 
     function changeZoom(delta) {
-        currentZoom = Math.max(0.4, Math.min(3.5, Number((currentZoom + delta).toFixed(2))));
-        applySvgZoom();
+        currentZoom = Math.max(0.5, Math.min(2.5, Number((currentZoom + delta).toFixed(2))));
+        applyZoom();
     }
 
     function resetZoom() {
         currentZoom = 1.0;
-        applySvgZoom();
+        applyZoom();
     }
 
     function loadPreset() {
@@ -530,7 +712,7 @@
         document.getElementById('flowTitle').value = PRESETS[key].title;
         document.getElementById('humanInput').value = PRESETS[key].text;
         document.getElementById('presetSelect').value = '';
-        buildFromText();
+        renderSelectedDiagram();
     }
 
     function getSavedFlows() {
@@ -538,17 +720,15 @@
     }
 
     function saveFlowToCloud() {
-        const title = (document.getElementById('flowTitle').value || '').trim() || 'Блок-схема без названия';
+        const title = (document.getElementById('flowTitle').value || '').trim() || 'Диаграмма процесса';
         const text = document.getElementById('humanInput').value;
         const format = document.getElementById('flowFormat').value;
-        const theme = document.getElementById('flowTheme').value;
-        const code = document.getElementById('codeInput').value;
 
         const list = getSavedFlows();
         const idx = list.findIndex(f => f.title.toLowerCase() === title.toLowerCase());
         const rec = {
             id: idx >= 0 ? list.at(idx).id : ('fl_' + Date.now()),
-            title, text, format, theme, code,
+            title, text, format,
             updatedAt: new Date().toLocaleDateString('ru-RU')
         };
 
@@ -565,10 +745,8 @@
         if (!found) return;
         document.getElementById('flowTitle').value = found.title;
         document.getElementById('humanInput').value = found.text;
-        document.getElementById('flowFormat').value = found.format || 'bpmn';
-        document.getElementById('flowTheme').value = found.theme || 'default';
-        document.getElementById('codeInput').value = found.code || '';
-        renderMermaid();
+        document.getElementById('flowFormat').value = found.format || 'swimlane';
+        renderSelectedDiagram();
     }
 
     function deleteSavedFlow(id) {
@@ -588,33 +766,31 @@
         }
         box.innerHTML = list.map(f => `
             <div class="saved-item">
-                <div onclick="loadSavedFlow('${escapeHtml(f.id)}')" style="cursor:pointer;flex:1;min-width:0;">
-                    <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🔀 ${escapeHtml(f.title)}</div>
-                    <div style="font-size:10px;color:#64748b;">${escapeHtml(f.format.toUpperCase())} • ${escapeHtml(f.updatedAt)}</div>
+                <div onclick="loadSavedFlow('${escXml(f.id)}')" style="cursor:pointer;flex:1;min-width:0;">
+                    <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🔀 ${escXml(f.title)}</div>
+                    <div style="font-size:10px;color:#64748b;">${escXml(f.format.toUpperCase())} • ${escXml(f.updatedAt)}</div>
                 </div>
-                <button class="del-btn" onclick="deleteSavedFlow('${escapeHtml(f.id)}')">✕</button>
+                <button class="del-btn" onclick="deleteSavedFlow('${escXml(f.id)}')">✕</button>
             </div>
         `).join('');
     }
 
     function exportFlowSVG() {
-        const svgEl = document.querySelector('#mermaidOut svg');
+        const svgEl = document.querySelector('#svgHost svg');
         if (!svgEl) return alert('Схема ещё не построена.');
         const svgData = new XMLSerializer().serializeToString(svgEl);
         const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = `${(document.getElementById('flowTitle').value || 'scheme').replace(/\s+/g, '_')}.svg`;
+        link.download = `${(document.getElementById('flowTitle').value || 'diagram').replace(/\s+/g, '_')}.svg`;
         link.click();
     }
 
     function exportFlowPNG() {
-        const svgEl = document.querySelector('#mermaidOut svg');
+        const svgEl = document.querySelector('#svgHost svg');
         if (!svgEl) return alert('Схема ещё не построена.');
-        const bbox = svgEl.getBoundingClientRect();
-        const scale = 2;
-        const w = Math.max(400, Math.round(bbox.width * scale));
-        const h = Math.max(300, Math.round(bbox.height * scale));
+        const w = Math.round((parseFloat(svgEl.getAttribute('width')) || 800) * 2);
+        const h = Math.round((parseFloat(svgEl.getAttribute('height')) || 400) * 2);
 
         const cloned = svgEl.cloneNode(true);
         cloned.setAttribute('width', w);
@@ -628,20 +804,16 @@
             canvas.width = w + 40;
             canvas.height = h + 40;
             const ctx = canvas.getContext('2d');
-            ctx.fillStyle = document.getElementById('flowTheme').value === 'dark' ? '#0f172a' : '#ffffff';
+            ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(img, 20, 20, w, h);
 
             const link = document.createElement('a');
             link.href = canvas.toDataURL('image/png');
-            link.download = `${(document.getElementById('flowTitle').value || 'scheme').replace(/\s+/g, '_')}.png`;
+            link.download = `${(document.getElementById('flowTitle').value || 'diagram').replace(/\s+/g, '_')}.png`;
             link.click();
         };
         img.src = svgBase64;
-    }
-
-    function escapeHtml(str) {
-        return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
     const canvasPane = document.querySelector('.canvas-pane');
@@ -660,18 +832,9 @@
     });
     window.addEventListener('mouseup', () => { isPanning = false; });
 
-    canvasPane.addEventListener('wheel', e => {
-        if (e.ctrlKey) {
-            e.preventDefault();
-            changeZoom(e.deltaY > 0 ? -0.15 : 0.15);
-        }
-    }, { passive: false });
-
-    window.addEventListener('DOMContentLoaded', () => {
-        document.getElementById('humanInput').value = PRESETS.receiving.text;
-        renderSavedList();
-        buildFromText();
-    });
+    document.getElementById('humanInput').value = PRESETS.order.text;
+    renderSavedList();
+    renderSelectedDiagram();
 </script>
 </body>
 </html>
