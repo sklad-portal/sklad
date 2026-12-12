@@ -6,7 +6,8 @@
         'wh_portal_passports_v2',
         'wh_portal_kpi_last_session_v2',
         'wh_portal_hidden_cards_v1',
-        'wh_portal_hidden_projs_v1'
+        'wh_portal_hidden_projs_v1',
+        'wh_portal_notebook_v1'
     ];
 
     let pendingStatus = { text: '🔄 Подключение к облаку...', bg: '#eff6ff' };
