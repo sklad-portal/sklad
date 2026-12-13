@@ -116,6 +116,7 @@
         <div class="tb-divider"></div>
         <button class="tb-btn dark" onclick="exportFlowPNG()">PNG ↓</button>
         <button class="tb-btn green" onclick="exportFlowSVG()">SVG ↓</button>
+        <button class="tb-btn" style="background:#dc2626;color:#fff;border-color:#dc2626;" onclick="exportFlowPDF()">PDF (Регламент) ↓</button>
     </div>
 </header>
 <div class="workspace">
@@ -134,9 +135,17 @@
         <div class="inp">
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <label style="color:#0f172a; font-weight:700;">Опишите процесс обычными словами:</label>
+                <button class="tb-btn" id="btnVoice" style="padding:2px 7px; font-size:10.5px;" onclick="toggleVoiceDictation()">🎙️ Голос</button>
                 <button class="tb-btn" style="padding:2px 7px; font-size:10.5px;" onclick="renderSelectedDiagram()">▶ Обновить</button>
             </div>
             <textarea id="humanInput" oninput="scheduleRender()" placeholder="Пишите шаги простыми словами..."></textarea>
+            <div style="display:flex; flex-wrap:wrap; gap:4px;">
+            <button class="tb-btn" style="padding:3px 6px; font-size:10.5px;" onclick="appendQuickStep('Склад / WMS: Приёмка товара по ТСД (~20 мин)')">+ Приёмка</button>
+            <button class="tb-btn" style="padding:3px 6px; font-size:10.5px;" onclick="appendQuickStep('Склад / WMS: Размещение в ячейки (~15 мин)')">+ Размещение</button>
+            <button class="tb-btn" style="padding:3px 6px; font-size:10.5px;" onclick="appendQuickStep('Склад / WMS: Комплектация заказа (~30 мин)')">+ Комплектация</button>
+            <button class="tb-btn" style="padding:3px 6px; font-size:10.5px;" onclick="appendQuickStep('Контроль: Проверка и контроль факта (~10 мин)')">+ Контроль</button>
+            <button class="tb-btn" style="padding:3px 6px; font-size:10.5px;" onclick="appendQuickStep('Диспетчер: Отгрузка и печать УПД (~10 мин)')">+ Отгрузка</button>
+        </div>
         </div>
 
         <div class="hint-box">
@@ -153,7 +162,8 @@
 
     <main class="canvas-pane">
         <div id="diagramWrap">
-            <div id="svgHost"></div>
+        <div id="slaSummaryBar" style="margin-bottom:12px; padding:7px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:12px; font-weight:700; color:#0f172a; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;"></div>
+        <div id="svgHost"></div>
         </div>
         <div class="zoom-bar">
             <button class="tb-btn" style="padding:2px 8px;" onclick="changeZoom(-0.15)">−</button>
@@ -964,6 +974,105 @@ SLA: Контроль дедлайна подачи ТС
         lastModel.steps.splice(editingStepIdx, 1);
         closeNodeModal();
         rebuildTextFromModel();
+    }
+    function appendQuickStep(lineText) {
+        const ta = document.getElementById('humanInput');
+        ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + lineText;
+        renderSelectedDiagram();
+    }
+
+    function updateSlaSummary(model) {
+        const bar = document.getElementById('slaSummaryBar');
+        if (!bar || !model || !model.steps.length) return;
+        const totalMin = model.steps.reduce((acc, s) => acc + (s.dur || 0), 0);
+        const bottleneck = model.steps.reduce((max, s) => (s.dur > max.dur ? s : max), model.steps.at(0));
+        bar.innerHTML = `
+            <span>⏱️ Общий цикл процесса (SLA): <strong style="color:#2563eb;">${totalMin} мин</strong> (${model.steps.length} этапов)</span>
+            <span>⚠️ Узкое место: <strong style="color:#d97706;">${escXml(bottleneck.text)} (${bottleneck.dur} мин)</strong></span>
+        `;
+    }
+
+    const origRenderDiagram = renderSelectedDiagram;
+    renderSelectedDiagram = function() {
+        origRenderDiagram();
+        if (lastModel) updateSlaSummary(lastModel);
+    };
+
+    let voiceRec = null;
+    function toggleVoiceDictation() {
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) return alert('Голосовой ввод поддерживается в браузерах Google Chrome, Edge и Яндекс Браузер.');
+        const btn = document.getElementById('btnVoice');
+        if (voiceRec) {
+            voiceRec.stop();
+            return;
+        }
+        voiceRec = new SpeechRec();
+        voiceRec.lang = 'ru-RU';
+        voiceRec.continuous = true;
+        voiceRec.interimResults = false;
+        btn.style.background = '#fee2e2';
+        btn.style.color = '#dc2626';
+        btn.textContent = '⏹️ Стоп';
+
+        voiceRec.onresult = (e) => {
+            for (let i = e.resultIndex; i < e.results.length; i++) {
+                if (e.results[i].isFinal) {
+                    const phrase = e.results[i][0].transcript.trim();
+                    if (phrase) appendQuickStep(phrase.charAt(0).toUpperCase() + phrase.slice(1));
+                }
+            }
+        };
+        voiceRec.onend = () => {
+            voiceRec = null;
+            btn.style.background = '';
+            btn.style.color = '';
+            btn.textContent = '🎙️ Голос';
+        };
+        voiceRec.start();
+    }
+
+    function exportFlowPDF() {
+        const svgEl = document.querySelector('#svgHost svg');
+        if (!svgEl || !lastModel) return alert('Схема ещё не построена.');
+        const title = document.getElementById('flowTitle').value || 'Регламент процесса';
+        const totalMin = lastModel.steps.reduce((acc, s) => acc + (s.dur || 0), 0);
+        const svgHtml = new XMLSerializer().serializeToString(svgEl);
+
+        const rowsHtml = lastModel.steps.map(s => `
+            <tr>
+                <td style="text-align:center;font-weight:700;">${s.num}</td>
+                <td>${escXml(s.role)}</td>
+                <td>${escXml(s.text)}</td>
+                <td style="text-align:center;">${s.dur} мин</td>
+            </tr>
+        `).join('');
+
+        const win = window.open('', '_blank');
+        if (!win) return alert('Разрешите всплывающие окна для формирования PDF.');
+        win.document.open();
+        win.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>${escXml(title)}</title>
+        <style>
+            body { font-family: Arial, sans-serif; color: #0f172a; padding: 20px; }
+            h1 { font-size: 20px; margin-bottom: 6px; }
+            .meta { font-size: 12px; color: #475569; margin-bottom: 16px; }
+            .diag { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 18px; text-align: center; overflow: hidden; }
+            .diag svg { max-width: 100%; height: auto; }
+            table { width: 100%; border-collapse: collapse; font-size: 12px; }
+            th, td { border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; }
+            th { background: #f1f5f9; }
+            @media print { @page { size: A4 landscape; margin: 10mm; } }
+        </style></head><body>
+            <h1>${escXml(title)}</h1>
+            <div class="meta">Дата формирования: ${new Date().toLocaleDateString('ru-RU')} • Общий норматив SLA: <b>${totalMin} мин</b></div>
+            <div class="diag">${svgHtml}</div>
+            <table>
+                <thead><tr><th style="width:45px;">№</th><th style="width:180px;">Роль / Система</th><th>Описание операции</th><th style="width:95px;">Норматив SLA</th></tr></thead>
+                <tbody>${rowsHtml}</tbody>
+            </table>
+        </body></html>`);
+        win.document.close();
+        setTimeout(() => { win.focus(); win.print(); }, 300);
     }
 
     document.getElementById('humanInput').value = PRESETS.order.text;
