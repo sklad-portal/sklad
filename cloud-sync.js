@@ -1,5 +1,5 @@
 (function() {
-    const CLOUD_URL = 'https://google.com';
+    const CLOUD_URL = 'https://script.google.com/macros/s/AKfycbzVNORFqYrG-Z2GUCIJM3I--X1BtwXuA61e4k9K2qpCOu1RYULq1z8XfGJfTUBOxGly/exec';
     const PASS_STORAGE_KEY = 'wh_cloud_pass_v1';
     const SYNC_KEYS = [
         'wh_portal_projects_v1',
