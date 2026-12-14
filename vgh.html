@@ -528,7 +528,7 @@
 
     function packPartsInTruck(truck, flatParts) {
         const sorted = [...flatParts].sort((a, b) => Math.max(b.l, b.w) - Math.max(a.l, a.w));
-        let curX = 0, curY = 0, rowH = 0;
+        let curX = 0, curY = 0, colMaxL = 0;
         let allFit = true;
         const placed = new Array();
 
@@ -537,20 +537,22 @@
             if (pw > truck.w && pl <= truck.w) {
                 const t = pl; pl = pw; pw = t;
             }
-            if (curY + pw > truck.w && curX > 0) {
+            // Если по ширине кузова деталь не влезает — переходим в следующую колонку по длине (curX)
+            if (curY > 0 && (curY + pw > truck.w)) {
                 curY = 0;
-                curX += rowH;
-                rowH = 0;
+                curX += colMaxL;
+                colMaxL = 0;
             }
             const fits = (curX + pl <= truck.l) && (curY + pw <= truck.w) && (part.h <= truck.h);
             if (!fits) allFit = false;
             placed.push({ ...part, x: curX, y: curY, pl, pw, fits });
             curY += pw;
-            if (pl > rowH) rowH = pl;
+            if (pl > colMaxL) colMaxL = pl;
         });
 
         return { placed, allFit };
     }
+
     function drawTruckPartsSVG(truck, placedParts) {
         const PART_COLORS = [
             { bg: '#dbeafe', bd: '#2563eb', tx: '#1e3a8a' },
