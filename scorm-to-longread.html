@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#2563eb">
+    <title>SCORM → Лонгрид Конвертер</title>
+    <script src="https://cloudflare.com"></script>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --success: #16a34a;
+            --danger: #ef4444;
+            --warn: #d97706;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #cbd5e1;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); padding-bottom: 64px; }
+
+        .topbar {
+            position: sticky; top: 0; z-index: 30; background: #fff; border-bottom: 1px solid var(--border);
+            padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            box-shadow: 0 1px 4px rgba(15,23,42,0.05);
+        }
+        .tb-left { display: flex; align-items: center; gap: 8px; }
+        .btn-back { background: #f8fafc; border: 1px solid var(--border); color: var(--text); text-decoration: none; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; }
+        .title { font-size: 16px; font-weight: 800; }
+        .btn-ico { background: #f1f5f9; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+        .btn-ico:hover { background: #e2e8f0; }
+
+        .wrap { max-width: 860px; margin: 16px auto; padding: 0 12px; display: flex; flex-direction: column; gap: 14px; }
+        .card { background: var(--card); border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(15,23,42,0.04); }
+
+        .dropzone {
+            border: 2px dashed #93c5fd; background: #eff6ff; border-radius: 12px; padding: 28px 16px;
+            text-align: center; cursor: pointer; transition: 0.15s; display: flex; flex-direction: column; align-items: center; gap: 8px;
+        }
+        .dropzone:hover, .dropzone.dragover { background: #dbeafe; border-color: var(--primary); }
+        .dropzone-icon { font-size: 32px; }
+        .dropzone-title { font-size: 15px; font-weight: 800; color: var(--primary); }
+        .dropzone-sub { font-size: 12px; color: var(--muted); }
+        .settings-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; margin-top: 12px; }
+        @media (max-width: 600px) { .settings-grid { grid-template-columns: 1fr; } }
+        label.lbl { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; }
+        input[type="text"], textarea, select {
+            width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+            font-size: 14px; background: #fff; color: var(--text);
+        }
+        input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); }
+
+        .checks-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; align-items: center; }
+        .chk-lbl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+        .chk-lbl input { width: 16px; height: 16px; accent-color: var(--primary); }
+
+        .action-bar {
+            position: sticky; top: 52px; z-index: 25; background: rgba(241, 245, 249, 0.95); backdrop-filter: blur(6px);
+            padding: 8px 0; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        }
+        .stats { font-size: 13px; font-weight: 700; color: var(--muted); }
+        .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn { border: none; border-radius: 8px; padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.15s; }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-success { background: var(--success); color: #fff; }
+        .btn-success:hover { filter: brightness(0.95); }
+        .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+        .btn-outline:hover { background: #f8fafc; }
+
+        .sec-list { display: flex; flex-direction: column; gap: 12px; }
+        .sec-card {
+            background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px;
+            box-shadow: 0 2px 6px rgba(15,23,42,0.03); transition: 0.15s;
+        }
+        .sec-card.type-warn { border-left: 5px solid var(--danger); background: #fffafa; }
+        .sec-card.type-step { border-left: 5px solid var(--primary); }
+        .sec-card.dragging { opacity: 0.45; border: 2px dashed var(--primary); }
+        .sec-card.drag-over-top { border-top: 3px solid var(--primary); }
+        .sec-card.drag-over-bottom { border-bottom: 3px solid var(--primary); }
+
+        .sec-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        .drag-handle { color: #94a3b8; font-size: 18px; cursor: grab; user-select: none; padding: 2px 4px; }
+        .drag-handle:hover { color: var(--primary); }
+        .sec-num { background: #eff6ff; color: var(--primary); font-weight: 800; font-size: 12px; padding: 3px 8px; border-radius: 6px; }
+        .sec-type-sel { width: auto; padding: 4px 8px; font-size: 12px; font-weight: 700; }
+        .sec-actions { margin-left: auto; display: flex; gap: 6px; }
+        .btn-sm { padding: 4px 8px; font-size: 11px; border-radius: 6px; border: 1px solid var(--border); background: #f8fafc; cursor: pointer; font-weight: 700; }
+        .btn-sm:hover { background: #e2e8f0; }
+        .btn-sm.del { background: #fee2e2; color: var(--danger); border-color: #fecaca; }
+
+        .sec-fields { display: flex; flex-direction: column; gap: 8px; }
+        .sec-title-inp { font-weight: 700; font-size: 15px; }
+        .sec-text-inp { min-height: 85px; resize: vertical; line-height: 1.45; font-size: 13.5px; }
+
+        .media-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+        .media-item {
+            position: relative; border: 1px solid var(--border); border-radius: 8px; padding: 4px;
+            background: #f8fafc; width: 110px; height: 90px; display: flex; align-items: center; justify-content: center;
+        }
+        .media-item img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; }
+        .media-del {
+            position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%;
+            background: var(--danger); color: #fff; border: none; font-size: 11px; font-weight: 800; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+
+        .audio-box { margin-top: 6px; display: flex; align-items: center; gap: 8px; background: #f1f5f9; padding: 6px 10px; border-radius: 8px; }
+        .audio-box audio { height: 30px; flex: 1; }
+
+        .status-msg { font-size: 13px; color: var(--primary); font-weight: 700; text-align: center; padding: 12px; display: none; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<header class="topbar">
+    <div class="tb-left">
+        <a href="index.html" class="btn-back">← Портал</a>
+        <span class="title">📄 SCORM → Лонгрид</span>
+    </div>
+    <button class="btn-ico" onclick="resetAll()">↺ Сбросить</button>
+</header>
+
+<div class="wrap">
+    <div class="card" id="uploadCard">
+        <div class="dropzone" id="dropzone" onclick="document.getElementById('zipInput').click()">
+            <div class="dropzone-icon">📦</div>
+            <div class="dropzone-title">Нажмите или перетащите SCORM-архив (.zip)</div>
+            <div class="dropzone-sub">Поддерживаются пакеты iSpring Suite, Articulate, SCORM 1.2 / 2004</div>
+            <input type="file" id="zipInput" accept=".zip" class="hidden" onchange="handleFileSelect(event)">
+        </div>
+        <div class="status-msg" id="statusMsg">⏳ Распаковка архива и извлечение слайдов...</div>
+    </div>
+
+    <div id="editorArea" class="hidden">
+        <div class="card">
+            <div class="settings-grid">
+                <div>
+                    <label class="lbl">Заголовок лонгрида (инструкции)</label>
+                    <input type="text" id="docTitle" value="Инструкция по работе">
+                </div>
+                <div>
+                    <label class="lbl">Подраздел / Тег</label>
+                    <input type="text" id="docSubtitle" value="Складская логистика / ТСД">
+                </div>
+            </div>
+            <div class="checks-row">
+                <label class="chk-lbl"><input type="checkbox" id="optToc" checked> Добавить оглавление в начале</label>
+                <label class="chk-lbl"><input type="checkbox" id="optAudio" checked> Включить аудио-озвучку</label>
+                <label class="chk-lbl"><input type="checkbox" id="optLightbox" checked> Увеличение картинок по клику</label>
+            </div>
+        </div>
+
+        <div class="action-bar">
+            <div class="stats" id="statsText">Секций: 0</div>
+            <div class="btn-group">
+                <button class="btn btn-outline" onclick="addEmptySection()">+ Добавить блок</button>
+                <button class="btn btn-primary" onclick="previewLongread()">👁 Предпросмотр</button>
+                <button class="btn btn-success" onclick="downloadLongread()">⬇ Скачать .HTML</button>
+            </div>
+        </div>
+
+        <div class="sec-list" id="sectionsList"></div>
+    </div>
+</div>
+<script>
+    let sections = [];
+    let draggedIndex = null;
+
+    const dropzone = document.getElementById('dropzone');
+    dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+    });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            processZipFile(e.dataTransfer.files[0]);
+        }
+    });
+
+    function handleFileSelect(e) {
+        if (e.target.files && e.target.files[0]) {
+            processZipFile(e.target.files[0]);
+        }
+    }
+
+    function resetAll() {
+        sections = [];
+        document.getElementById('zipInput').value = '';
+        document.getElementById('editorArea').classList.add('hidden');
+        document.getElementById('uploadCard').classList.remove('hidden');
+        document.getElementById('statusMsg').style.display = 'none';
+    }
+
+    async function processZipFile(file) {
+        if (!file.name.toLowerCase().endsWith('.zip')) {
+            return alert('Пожалуйста, выберите ZIP-архив со SCORM-пакетом.');
+        }
+
+        const status = document.getElementById('statusMsg');
+        status.style.display = 'block';
+        status.textContent = '⏳ Чтение архива ' + file.name + '...';
+
+        try {
+            const zip = await JSZip.loadAsync(file);
+            sections = [];
+
+            let courseTitle = file.name.replace(/\.zip$/i, '').replace(/[_-]+/g, ' ');
+            const manifestFile = zip.file(/imsmanifest\.xml$/i)[0];
+            if (manifestFile) {
+                const xmlText = await manifestFile.async('string');
+                const titleMatch = xmlText.match(/<title>([^<]+)<\/title>/i);
+                if (titleMatch && titleMatch[1].trim()) {
+                    courseTitle = decodeXmlEntities(titleMatch[1].trim());
+                }
+            }
+            document.getElementById('docTitle').value = courseTitle;
+
+            const htmlFiles = [];
+            const jsDataFiles = [];
+            const imageMap = {};
+            const audioMap = {};
+
+            const entries = Object.keys(zip.files).sort(naturalSort);
+
+            for (const path of entries) {
+                const entry = zip.files[path];
+                if (entry.dir) continue;
+                const lower = path.toLowerCase();
+
+                if (/\.(png|jpg|jpeg|gif|webp|svg)$/i.test(lower)) {
+                    if (/player|skin|button|arrow|icon_play|icon_pause|preloader|logo_ispring/i.test(lower)) continue;
+                    const ext = lower.split('.').pop();
+                    const mime = ext === 'svg' ? 'image/svg+xml' : (ext === 'jpg' ? 'image/jpeg' : `image/${ext}`);
+                    const b64 = await entry.async('base64');
+                    if (b64.length > 350) {
+                        const fileName = path.split('/').pop();
+                        imageMap[path] = `data:${mime};base64,${b64}`;
+                        imageMap[fileName] = imageMap[path];
+                    }
+                } else if (/\.(mp3|wav|ogg|m4a)$/i.test(lower)) {
+                    const ext = lower.split('.').pop();
+                    const mime = ext === 'mp3' ? 'audio/mpeg' : `audio/${ext}`;
+                    const b64 = await entry.async('base64');
+                    const fileName = path.split('/').pop();
+                    audioMap[path] = `data:${mime};base64,${b64}`;
+                    audioMap[fileName] = audioMap[path];
+                } else if (/\.html?$/i.test(lower) && !/index\.html|goodbye\.html|blank\.html/i.test(lower)) {
+                    htmlFiles.push(path);
+                } else if (/slide\d+\.js$|data\.js$|slides\.js$/i.test(lower)) {
+                    jsDataFiles.push(path);
+                }
+            }
+
+            if (htmlFiles.length > 0) {
+                for (let i = 0; i < htmlFiles.length; i++) {
+                    const path = htmlFiles[i];
+                    const content = await zip.file(path).async('string');
+                    const parsed = parseHtmlSlide(content, imageMap, audioMap, i + 1);
+                    if (parsed) sections.push(parsed);
+                }
+            }
+
+            if (sections.length === 0 && jsDataFiles.length > 0) {
+                for (let i = 0; i < jsDataFiles.length; i++) {
+                    const path = jsDataFiles[i];
+                    const content = await zip.file(path).async('string');
+                    const parsed = parseJsSlide(content, imageMap, audioMap, i + 1);
+                    if (parsed) sections.push(parsed);
+                }
+            }
+
+            if (sections.length === 0) {
+                const uniqueImgs = [...new Set(Object.values(imageMap))];
+                const allAudios = [...new Set(Object.values(audioMap))];
+
+                const idxFile = zip.file(/index\.html$/i)[0];
+                let fallbackText = '';
+                if (idxFile) {
+                    const idxHtml = await idxFile.async('string');
+                    fallbackText = extractCleanTextFromHtml(idxHtml);
+                }
+
+                sections.push({
+                    id: 'sec_' + Date.now(),
+                    title: courseTitle,
+                    text: fallbackText || 'Контент извлечен из архива. Отредактируйте текст и распределите изображения по блокам.',
+                    type: 'normal',
+                    images: uniqueImgs,
+                    audio: allAudios[0] || null
+                });
+            }
+
+            status.style.display = 'none';
+            document.getElementById('uploadCard').classList.add('hidden');
+            document.getElementById('editorArea').classList.remove('hidden');
+            renderSections();
+
+        } catch (err) {
+            console.error(err);
+            status.style.display = 'none';
+            alert('Ошибка при разборе архива: ' + err.message);
+        }
+    }
+
+    function parseHtmlSlide(htmlStr, imageMap, audioMap, index) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(htmlStr, 'text/html');
+        doc.querySelectorAll('script, style, noscript').forEach(el => el.remove());
+
+        const blocks = [];
+        doc.querySelectorAll('h1, h2, h3, h4, p, li, div, span, td').forEach(el => {
+            if (el.children.length === 0) {
+                const txt = el.textContent.replace(/\s+/g, ' ').trim();
+                if (txt.length > 1 && !blocks.includes(txt)) {
+                    blocks.push(txt);
+                }
+            }
+        });
+
+        const slideImages = [];
+        doc.querySelectorAll('img').forEach(img => {
+            const src = img.getAttribute('src') || '';
+            const fileName = src.split('/').pop().split('?')[0];
+            if (imageMap[fileName] && !slideImages.includes(imageMap[fileName])) {
+                slideImages.push(imageMap[fileName]);
+            }
+        });
+
+        const bgMatches = htmlStr.match(/url\(['"]?([^'")\s]+\.(?:png|jpg|jpeg|gif|webp))['"]?\)/gi) || [];
+        bgMatches.forEach(m => {
+            const fName = m.replace(/url\(['"]?|['"]?\)/gi, '').split('/').pop();
+            if (imageMap[fName] && !slideImages.includes(imageMap[fName])) {
+                slideImages.push(imageMap[fName]);
+            }
+        });
+
+        let slideAudio = null;
+        const audioMatch = htmlStr.match(/['"]([^'"]+\.(?:mp3|wav|ogg|m4a))['"]/i);
+        if (audioMatch) {
+            const aName = audioMatch[1].split('/').pop();
+            if (audioMap[aName]) slideAudio = audioMap[aName];
+        }
+
+        if (blocks.length === 0 && slideImages.length === 0 && !slideAudio) return null;
+
+        const title = blocks.length > 0 ? blocks[0].slice(0, 120) : `Раздел ${index}`;
+        const bodyText = blocks.length > 1 ? blocks.slice(1).join('\n') : (blocks[0] || '');
+        const isWarn = /важно|внимание|запрещено|неисправност|останавливаем/i.test(title + ' ' + bodyText);
+        const isStep = /^\d+[.)]|шаг\s*\d+|алгоритм/i.test(title + ' ' + bodyText);
+
+        return {
+            id: 'sec_' + Date.now() + '_' + index,
+            title,
+            text: bodyText,
+            type: isWarn ? 'warn' : (isStep ? 'step' : 'normal'),
+            images: slideImages,
+            audio: slideAudio
+        };
+    }
+    function parseJsSlide(jsStr, imageMap, audioMap, index) {
+        const strMatches = jsStr.match(/"([^"\\]*(?:\\.[^"\\]*)*)"|'([^'\\]*(?:\\.[^'\\]*)*)'/g) || [];
+        const texts = [];
+
+        strMatches.forEach(raw => {
+            let clean = raw.slice(1, -1)
+                .replace(/\\n/g, '\n')
+                .replace(/\\"/g, '"')
+                .replace(/\\'/g, "'")
+                .replace(/<[^>]+>/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            if (clean.length > 2 && /[а-яА-ЯёЁ]{2,}/.test(clean) && !texts.includes(clean)) {
+                texts.push(clean);
+            }
+        });
+
+        const slideImages = [];
+        const imgMatches = jsStr.match(/['"]([^'"]+\.(?:png|jpg|jpeg|gif|webp))['"]/gi) || [];
+        imgMatches.forEach(m => {
+            const fName = m.slice(1, -1).split('/').pop();
+            if (imageMap[fName] && !slideImages.includes(imageMap[fName])) {
+                slideImages.push(imageMap[fName]);
+            }
+        });
+
+        let slideAudio = null;
+        const audioMatch = jsStr.match(/['"]([^'"]+\.(?:mp3|wav|ogg|m4a))['"]/i);
+        if (audioMatch) {
+            const aName = audioMatch[1].split('/').pop();
+            if (audioMap[aName]) slideAudio = audioMap[aName];
+        }
+
+        if (texts.length === 0 && slideImages.length === 0 && !slideAudio) return null;
+
+        const title = texts.length > 0 ? texts[0].slice(0, 120) : `Слайд ${index}`;
+        const bodyText = texts.length > 1 ? texts.slice(1).join('\n') : (texts[0] || '');
+        const isWarn = /важно|внимание|запрещено|неисправност|останавливаем/i.test(title + ' ' + bodyText);
+        const isStep = /^\d+[.)]|шаг\s*\d+|алгоритм/i.test(title + ' ' + bodyText);
+
+        return {
+            id: 'sec_' + Date.now() + '_' + index,
+            title,
+            text: bodyText,
+            type: isWarn ? 'warn' : (isStep ? 'step' : 'normal'),
+            images: slideImages,
+            audio: slideAudio
+        };
+    }
+
+    function extractCleanTextFromHtml(html) {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        doc.querySelectorAll('script, style').forEach(el => el.remove());
+        return (doc.body?.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+
+    function renderSections() {
+        const list = document.getElementById('sectionsList');
+        document.getElementById('statsText').textContent = `Секций в лонгриде: ${sections.length}`;
+
+        list.innerHTML = sections.map((sec, idx) => `
+            <div class="sec-card type-${sec.type}" data-idx="${idx}" draggable="true"
+                 ondragstart="onSecDragStart(event, ${idx})"
+                 ondragover="onSecDragOver(event, ${idx})"
+                 ondrop="onSecDrop(event, ${idx})"
+                 ondragend="onSecDragEnd()">
+                <div class="sec-head">
+                    <span class="drag-handle" title="Перетащите для изменения порядка">⋮⋮</span>
+                    <span class="sec-num">#${idx + 1}</span>
+                    <select class="sec-type-sel" onchange="updateSecField(${idx}, 'type', this.value)">
+                        <option value="normal" ${sec.type === 'normal' ? 'selected' : ''}>📄 Обычный блок</option>
+                        <option value="warn" ${sec.type === 'warn' ? 'selected' : ''}>🚨 Важно / Внимание</option>
+                        <option value="step" ${sec.type === 'step' ? 'selected' : ''}>📋 Шаг алгоритма</option>
+                    </select>
+                    <div class="sec-actions">
+                        ${idx > 0 ? `<button class="btn-sm" onclick="mergeWithPrev(${idx})" title="Объединить с верхним блоком">⬆ Объединить</button>` : ''}
+                        <button class="btn-sm del" onclick="deleteSection(${idx})" title="Удалить блок">✕</button>
+                    </div>
+                </div>
+                <div class="sec-fields">
+                    <input type="text" class="sec-title-inp" value="${escapeHtml(sec.title)}" placeholder="Заголовок раздела..." oninput="updateSecField(${idx}, 'title', this.value)">
+                    <textarea class="sec-text-inp" placeholder="Текст инструкции..." oninput="updateSecField(${idx}, 'text', this.value)">${escapeHtml(sec.text)}</textarea>
+                </div>
+                ${sec.images && sec.images.length > 0 ? `
+                    <div class="media-grid">
+                        ${sec.images.map((imgSrc, imgIdx) => `
+                            <div class="media-item">
+                                <img src="${imgSrc}" alt="Иллюстрация">
+                                <button class="media-del" onclick="removeImage(${idx}, ${imgIdx})" title="Убрать картинку">✕</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : ''}
+                ${sec.audio ? `
+                    <div class="audio-box">
+                        <span style="font-size:12px;font-weight:700;">🔊 Озвучка:</span>
+                        <audio controls src="${sec.audio}"></audio>
+                        <button class="btn-sm del" onclick="removeAudio(${idx})" title="Удалить аудио">✕</button>
+                    </div>
+                ` : ''}
+            </div>
+        `).join('');
+    }
+
+    function updateSecField(idx, field, val) {
+        if (!sections[idx]) return;
+        sections[idx][field] = val;
+        if (field === 'type') renderSections();
+    }
+
+    function addEmptySection() {
+        sections.push({
+            id: 'sec_' + Date.now(),
+            title: 'Новый раздел',
+            text: '',
+            type: 'normal',
+            images: [],
+            audio: null
+        });
+        renderSections();
+    }
+
+    function deleteSection(idx) {
+        if (!confirm('Удалить этот блок из лонгрида?')) return;
+        sections.splice(idx, 1);
+        renderSections();
+    }
+
+    function mergeWithPrev(idx) {
+        if (idx <= 0) return;
+        const prev = sections[idx - 1];
+        const curr = sections[idx];
+        prev.text = [prev.text, curr.title, curr.text].filter(Boolean).join('\n\n');
+        prev.images = [...(prev.images || []), ...(curr.images || [])];
+        if (!prev.audio && curr.audio) prev.audio = curr.audio;
+        sections.splice(idx, 1);
+        renderSections();
+    }
+
+    function removeImage(secIdx, imgIdx) {
+        sections[secIdx].images.splice(imgIdx, 1);
+        renderSections();
+    }
+
+    function removeAudio(secIdx) {
+        sections[secIdx].audio = null;
+        renderSections();
+    }
+
+    function onSecDragStart(e, idx) {
+        draggedIndex = idx;
+        e.dataTransfer.effectAllowed = 'move';
+        setTimeout(() => e.target.classList.add('dragging'), 0);
+    }
+
+    function onSecDragOver(e, idx) {
+        e.preventDefault();
+        if (draggedIndex === null || draggedIndex === idx) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const isAfter = (e.clientY - rect.top) > (rect.height / 2);
+        document.querySelectorAll('.sec-card').forEach(el => el.classList.remove('drag-over-top', 'drag-over-bottom'));
+        e.currentTarget.classList.add(isAfter ? 'drag-over-bottom' : 'drag-over-top');
+    }
+
+    function onSecDrop(e, targetIdx) {
+        e.preventDefault();
+        if (draggedIndex === null || draggedIndex === targetIdx) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const isAfter = (e.clientY - rect.top) > (rect.height / 2);
+        const [moved] = sections.splice(draggedIndex, 1);
+        let newIdx = sections.findIndex((_, i) => i === (draggedIndex < targetIdx ? targetIdx - 1 : targetIdx));
+        if (newIdx === -1) newIdx = sections.length;
+        else if (isAfter) newIdx += 1;
+        sections.splice(newIdx, 0, moved);
+        draggedIndex = null;
+        renderSections();
+    }
+
+    function onSecDragEnd() {
+        draggedIndex = null;
+        document.querySelectorAll('.sec-card').forEach(el => el.classList.remove('dragging', 'drag-over-top', 'drag-over-bottom'));
+    }
+    function buildLongreadHtml() {
+        const title = escapeHtml(document.getElementById('docTitle').value.trim() || 'Инструкция');
+        const subtitle = escapeHtml(document.getElementById('docSubtitle').value.trim());
+        const useToc = document.getElementById('optToc').checked;
+        const useAudio = document.getElementById('optAudio').checked;
+        const useLightbox = document.getElementById('optLightbox').checked;
+
+        const tocHtml = useToc && sections.length > 1 ? `
+            <nav class="toc">
+                <div class="toc-title">📑 Содержание инструкции:</div>
+                <ul>
+                    ${sections.map((s, i) => `<li><a href="#part_${i + 1}">${i + 1}. ${escapeHtml(s.title)}</a></li>`).join('')}
+                </ul>
+            </nav>
+        ` : '';
+
+        const bodyHtml = sections.map((s, i) => {
+            const formattedText = escapeHtml(s.text)
+                .split('\n')
+                .map(line => line.trim())
+                .filter(Boolean)
+                .map(line => `<p>${line}</p>`)
+                .join('');
+
+            const imgsHtml = (s.images && s.images.length > 0) ? `
+                <div class="gallery ${s.images.length === 1 ? 'single' : ''}">
+                    ${s.images.map(src => `<img src="${src}" alt="Иллюстрация" ${useLightbox ? 'onclick="openZoom(this.src)"' : ''}>`).join('')}
+                </div>
+            ` : '';
+
+            const audioHtml = (useAudio && s.audio) ? `
+                <div class="audio-player">
+                    <span>🔊 Аудиосопровождение:</span>
+                    <audio controls src="${s.audio}"></audio>
+                </div>
+            ` : '';
+
+            return `
+                <section class="block block-${s.type}" id="part_${i + 1}">
+                    <div class="block-header">
+                        <span class="badge">${s.type === 'warn' ? '⚠️ ВАЖНО' : (s.type === 'step' ? `ШАГ ${i + 1}` : `РАЗДЕЛ ${i + 1}`)}</span>
+                        <h2>${escapeHtml(s.title)}</h2>
+                    </div>
+                    ${audioHtml}
+                    <div class="block-text">${formattedText}</div>
+                    ${imgsHtml}
+                </section>
+            `;
+        }).join('');
+
+        return `<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${title}</title>
+    <style>
+        :root { --bg: #f8fafc; --card: #ffffff; --primary: #2563eb; --danger: #dc2626; --text: #0f172a; --muted: #475569; --border: #e2e8f0; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); line-height: 1.6; padding-bottom: 60px; }
+        .hero { background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #fff; padding: 32px 16px; text-align: center; }
+        .hero-sub { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.85; font-weight: 700; margin-bottom: 6px; }
+        .hero h1 { font-size: 24px; font-weight: 800; max-width: 780px; margin: 0 auto; line-height: 1.25; }
+        .container { max-width: 800px; margin: -18px auto 0; padding: 0 12px; display: flex; flex-direction: column; gap: 16px; }
+        .toc { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; box-shadow: 0 4px 12px rgba(15,23,42,0.05); }
+        .toc-title { font-weight: 800; font-size: 14px; margin-bottom: 8px; color: var(--text); }
+        .toc ul { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+        .toc a { color: var(--primary); text-decoration: none; font-size: 14px; font-weight: 600; }
+        .toc a:hover { text-decoration: underline; }
+        .block { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(15,23,42,0.03); }
+        .block-warn { border-left: 5px solid var(--danger); background: #fef2f2; border-color: #fecaca; }
+        .block-step { border-left: 5px solid var(--primary); }
+        .block-header { margin-bottom: 12px; }
+        .badge { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 5px; background: #eff6ff; color: var(--primary); margin-bottom: 6px; }
+        .block-warn .badge { background: #fee2e2; color: var(--danger); }
+        h2 { font-size: 18px; font-weight: 800; line-height: 1.3; }
+        .block-text p { margin-bottom: 8px; font-size: 15px; color: #1e293b; }
+        .block-text p:last-child { margin-bottom: 0; }
+        .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 14px; }
+        .gallery.single { grid-template-columns: 1fr; }
+        .gallery img { width: 100%; max-height: 460px; object-fit: contain; border-radius: 8px; border: 1px solid var(--border); background: #fff; cursor: zoom-in; }
+        .audio-player { display: flex; align-items: center; gap: 10px; background: #f1f5f9; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+        .audio-player span { font-size: 12px; font-weight: 700; color: var(--muted); }
+        .audio-player audio { height: 32px; flex: 1; min-width: 200px; }
+        .modal { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.88); z-index: 999; align-items: center; justify-content: center; padding: 16px; cursor: zoom-out; }
+        .modal.open { display: flex; }
+        .modal img { max-width: 100%; max-height: 92vh; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    </style>
+</head>
+<body>
+    <header class="hero">
+        ${subtitle ? `<div class="hero-sub">${subtitle}</div>` : ''}
+        <h1>${title}</h1>
+    </header>
+    <main class="container">
+        ${tocHtml}
+        ${bodyHtml}
+    </main>
+    ${useLightbox ? `
+    <div class="modal" id="zoomModal" onclick="this.classList.remove('open')">
+        <img id="zoomImg" src="" alt="Увеличенное изображение">
+    </div>
+    <script>
+        function openZoom(src) {
+            document.getElementById('zoomImg').src = src;
+            document.getElementById('zoomModal').classList.add('open');
+        }
+    <\/script>` : ''}
+</body>
+</html>`;
+    }
+
+    function previewLongread() {
+        const html = buildLongreadHtml();
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
+    }
+
+    function downloadLongread() {
+        const html = buildLongreadHtml();
+        const title = (document.getElementById('docTitle').value.trim() || 'longread')
+            .toLowerCase()
+            .replace(/[^a-zа-яё0-9]+/gi, '_')
+            .replace(/^_|_$/g, '');
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${title || 'longread'}.html`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+
+    function naturalSort(a, b) {
+        return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+    }
+
+    function decodeXmlEntities(str) {
+        return str.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    }
+
+    function escapeHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+</script>
+</body>
+</html>
