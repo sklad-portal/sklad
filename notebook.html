@@ -49,11 +49,27 @@
         .t-body { flex: 1; min-width: 0; }
         .t-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-bottom: 4px; flex-wrap: wrap; }
         .t-tag { background: #eff6ff; color: var(--primary); border: 1px solid #bfdbfe; padding: 1px 7px; border-radius: 5px; font-weight: 700; }
-        .t-prio-urgent { background: #fee2e2; color: #dc2626; padding: 1px 6px; border-radius: 5px; font-weight: 800; }
-        .t-prio-high { background: #fef3c7; color: #b45309; padding: 1px 6px; border-radius: 5px; font-weight: 700; }
+        
+        .t-prio-btn { border: none; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer; transition: 0.15s; }
+        .t-prio-btn:hover { filter: brightness(0.95); }
+        .t-prio-normal { background: #f1f5f9; color: #475569; }
+        .t-prio-urgent { background: #fee2e2; color: #dc2626; font-weight: 800; }
+        .t-prio-high { background: #fef3c7; color: #b45309; }
+
         .t-title { font-size: 15px; font-weight: 700; word-break: break-word; line-height: 1.3; }
         .t-desc { font-size: 13px; color: #334155; margin-top: 5px; white-space: pre-wrap; word-break: break-word; background: #f8fafc; padding: 6px 9px; border-radius: 6px; }
+        
+        .t-actions { display: flex; gap: 5px; flex-shrink: 0; }
+        .btn-edit { background: #f1f5f9; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+        .btn-edit:hover { background: #e2e8f0; }
         .btn-del { background: #fee2e2; color: var(--danger); border: 1px solid #fecaca; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
+
+        .edit-form { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+        .edit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        @media (max-width: 540px) { .edit-row { grid-template-columns: 1fr; } }
+        .edit-btns { display: flex; gap: 8px; justify-content: flex-end; }
+        .btn-save { background: var(--success); color: #fff; border: none; padding: 7px 14px; border-radius: 7px; font-size: 13px; font-weight: 700; cursor: pointer; }
+        .btn-cancel { background: #f1f5f9; color: var(--text); border: 1px solid var(--border); padding: 7px 12px; border-radius: 7px; font-size: 13px; font-weight: 700; cursor: pointer; }
     </style>
 </head>
 <body>
@@ -68,7 +84,7 @@
 
 <div class="wrap">
     <div class="card">
-        <input type="text" id="taskInput" placeholder="Новая задача, идея или поручение..." onkeydown="if(event.key==='Enter') addTask()">
+        <input type="text" id="taskInput" placeholder="Новая задача, идея или поручение..." onkeydown="if(event.key==='Enter' && !event.isComposing) addTask()">
         <textarea id="detailsInput" placeholder="Детали, размеры, контакты, ссылки (необязательно)"></textarea>
         <div class="row3">
             <select id="tagSelect"></select>
@@ -96,6 +112,7 @@
     const NOTEBOOK_KEY = 'wh_portal_notebook_v1';
     const PROJECTS_KEY = 'wh_portal_projects_v1';
     let currentFilter = 'active';
+    let editingId = null;
 
     function getTasks() {
         try { return JSON.parse(localStorage.getItem(NOTEBOOK_KEY) || '[]'); } catch (e) { return []; }
@@ -106,17 +123,22 @@
         renderTasks();
     }
 
-    function populateTags() {
-        const sel = document.getElementById('tagSelect');
+    function getAvailableTags() {
         let projects = [];
         try { projects = JSON.parse(localStorage.getItem(PROJECTS_KEY) || '[]'); } catch (e) {}
-        const opts = ['Общее', 'РРЦ / ДРЦ', 'Филиалы', '1С / WMS', ...projects.map(p => p.title)];
-        const unique = [...new Set(opts)];
+        const opts = ['Общее', 'РРЦ / ДРЦ', 'Филиалы', '1С / WMS', ...projects.map(p => p && p.title).filter(Boolean)];
+        return [...new Set(opts)];
+    }
+
+    function populateTags() {
+        const sel = document.getElementById('tagSelect');
+        const unique = getAvailableTags();
         sel.innerHTML = unique.map(t => `<option value="${escapeHtml(t)}">🏷️ ${escapeHtml(t)}</option>`).join('');
     }
 
     function setFilter(f) {
         currentFilter = f;
+        editingId = null;
         ['active', 'done', 'all'].forEach(k => document.getElementById('tab_' + k).classList.toggle('active', k === f));
         renderTasks();
     }
@@ -142,15 +164,60 @@
         saveTasks(list);
     }
 
+    function cyclePriority(id) {
+        const order = { normal: 'high', high: 'urgent', urgent: 'normal' };
+        const list = getTasks().map(t => {
+            if (t.id !== id) return t;
+            const nextPrio = order[t.prio] || 'high';
+            return { ...t, prio: nextPrio };
+        });
+        saveTasks(list);
+    }
+    function startEdit(id) {
+        editingId = id;
+        renderTasks();
+    }
+
+    function cancelEdit() {
+        editingId = null;
+        renderTasks();
+    }
+
+    function saveEdit(id) {
+        const title = document.getElementById('editTitle_' + id).value.trim();
+        const details = document.getElementById('editDetails_' + id).value.trim();
+        const tag = document.getElementById('editTag_' + id).value || 'Общее';
+        const prio = document.getElementById('editPrio_' + id).value || 'normal';
+
+        if (!title) return alert('Заголовок задачи не может быть пустым!');
+
+        const list = getTasks().map(t => t.id === id ? { ...t, title, details, tag, prio } : t);
+        editingId = null;
+        saveTasks(list);
+    }
+
     function deleteTask(id) {
         if (!confirm('Удалить эту запись?')) return;
+        if (editingId === id) editingId = null;
         const list = getTasks().filter(t => t.id !== id);
         saveTasks(list);
+    }
+
+    function renderPriorityBadge(t) {
+        const id = escapeHtml(t.id);
+        if (t.prio === 'urgent') {
+            return `<button class="t-prio-btn t-prio-urgent" onclick="cyclePriority('${id}')" title="Нажмите, чтобы сменить приоритет">🔥 Срочно</button>`;
+        }
+        if (t.prio === 'high') {
+            return `<button class="t-prio-btn t-prio-high" onclick="cyclePriority('${id}')" title="Нажмите, чтобы сменить приоритет">⚡ Важно</button>`;
+        }
+        return `<button class="t-prio-btn t-prio-normal" onclick="cyclePriority('${id}')" title="Нажмите, чтобы сменить приоритет">📌 Обычная</button>`;
     }
 
     function renderTasks() {
         const all = getTasks();
         const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+        const tags = getAvailableTags();
 
         document.getElementById('cntActive').textContent = all.filter(t => !t.done).length;
         document.getElementById('cntDone').textContent = all.filter(t => t.done).length;
@@ -169,22 +236,54 @@
             return;
         }
 
-        box.innerHTML = filtered.map(t => `
-            <div class="task-item ${t.done ? 'done' : t.prio}">
-                <input type="checkbox" class="chk" ${t.done ? 'checked' : ''} onchange="toggleTask('${escapeHtml(t.id)}')">
-                <div class="t-body">
-                    <div class="t-meta">
-                        <span>${escapeHtml(t.date)}</span>
-                        <span class="t-tag">${escapeHtml(t.tag)}</span>
-                        ${t.prio === 'urgent' ? '<span class="t-prio-urgent">🔥 Срочно</span>' : ''}
-                        ${t.prio === 'high' ? '<span class="t-prio-high">⚡ Важно</span>' : ''}
+        box.innerHTML = filtered.map(t => {
+            const safeId = escapeHtml(t.id);
+
+            if (editingId === t.id) {
+                const taskTags = [...new Set([...tags, t.tag].filter(Boolean))];
+                const tagOptions = taskTags.map(tag =>
+                    `<option value="${escapeHtml(tag)}" ${tag === t.tag ? 'selected' : ''}>🏷️ ${escapeHtml(tag)}</option>`
+                ).join('');
+
+                return `
+                    <div class="task-item ${t.prio}">
+                        <div class="edit-form">
+                            <input type="text" id="editTitle_${safeId}" value="${escapeHtml(t.title)}" placeholder="Заголовок задачи..." onkeydown="if(event.key==='Enter' && !event.isComposing) saveEdit('${safeId}')">
+                            <textarea id="editDetails_${safeId}" placeholder="Детали, размеры, контакты...">${escapeHtml(t.details || '')}</textarea>
+                            <div class="edit-row">
+                                <select id="editTag_${safeId}">${tagOptions}</select>
+                                <select id="editPrio_${safeId}">
+                                    <option value="normal" ${t.prio === 'normal' ? 'selected' : ''}>📌 Обычная</option>
+                                    <option value="high" ${t.prio === 'high' ? 'selected' : ''}>⚡ Важно</option>
+                                    <option value="urgent" ${t.prio === 'urgent' ? 'selected' : ''}>🔥 Срочно</option>
+                                </select>
+                            </div>
+                            <div class="edit-btns">
+                                <button class="btn-cancel" onclick="cancelEdit()">Отмена</button>
+                                <button class="btn-save" onclick="saveEdit('${safeId}')">✓ Сохранить</button>
+                            </div>
+                        </div>
+                    </div>`;
+            }
+
+            return `
+                <div class="task-item ${t.done ? 'done' : t.prio}">
+                    <input type="checkbox" class="chk" ${t.done ? 'checked' : ''} onchange="toggleTask('${safeId}')">
+                    <div class="t-body">
+                        <div class="t-meta">
+                            <span>${escapeHtml(t.date)}</span>
+                            <span class="t-tag">${escapeHtml(t.tag)}</span>
+                            ${renderPriorityBadge(t)}
+                        </div>
+                        <div class="t-title">${escapeHtml(t.title)}</div>
+                        ${t.details ? `<div class="t-desc">${escapeHtml(t.details)}</div>` : ''}
                     </div>
-                    <div class="t-title">${escapeHtml(t.title)}</div>
-                    ${t.details ? `<div class="t-desc">${escapeHtml(t.details)}</div>` : ''}
-                </div>
-                <button class="btn-del" onclick="deleteTask('${escapeHtml(t.id)}')">✕</button>
-            </div>
-        `).join('');
+                    <div class="t-actions">
+                        <button class="btn-edit" onclick="startEdit('${safeId}')" title="Редактировать">✎</button>
+                        <button class="btn-del" onclick="deleteTask('${safeId}')" title="Удалить">✕</button>
+                    </div>
+                </div>`;
+        }).join('');
     }
 
     function escapeHtml(str) {
