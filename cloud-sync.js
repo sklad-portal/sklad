@@ -43,7 +43,9 @@
         .wh-lock-btn:hover { background: #1d4ed8; }
         .wh-lock-err { color: #f87171; font-size: 12.5px; margin-top: 10px; min-height: 18px; font-weight: 600; }
     `;
-    document.documentElement.classList.add('wh-locked');
+    if (!CLOUD_PASS) {
+        document.documentElement.classList.add('wh-locked');
+    }
     document.head.appendChild(lockStyle);
 
     function showLockScreen(errMsg) {
