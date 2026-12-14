@@ -411,7 +411,8 @@
         let netVolM3 = 0;
         let totalKg = 0;
         let totalSubParts = 0;
-        let maxL = 0, maxW = 0;
+        let totalFootprintMm2 = 0;
+        let maxL = 0, maxW = 0, maxH = 0;
 
         vghParts.forEach(p => {
             const q = Math.max(1, Math.round(p.qty || 1));
@@ -420,23 +421,27 @@
             const h = Math.max(1, p.h || 1);
             const kg = Math.max(0, p.kg || 0);
 
-            const dims = [l, w, h].sort((a, b) => b - a);
-            if (dims.at(0) > maxL) maxL = dims.at(0);
-            if (dims.at(1) > maxW) maxW = dims.at(1);
+            const baseLong = Math.max(l, w);
+            const baseShort = Math.min(l, w);
+            if (baseLong > maxL) maxL = baseLong;
+            if (baseShort > maxW) maxW = baseShort;
+            if (h > maxH) maxH = h;
 
+            totalFootprintMm2 += (l * w) * q;
             netVolM3 += ((l * w * h) / 1e9) * q;
             totalKg += kg * q;
             totalSubParts += q;
         });
 
         const grossVolM3 = netVolM3 * factor;
-        const pieceL = Math.max(10, Math.round(maxL * Math.cbrt(factor)));
-        const pieceW = Math.max(10, Math.round(maxW * Math.cbrt(factor)));
-        const baseAreaM2 = (pieceL * pieceW) / 1e6;
-        const pieceH = Math.max(10, Math.round((grossVolM3 / Math.max(0.0001, baseAreaM2)) * 1000));
+        const sideFactor = 1 + packPct / 200;
+        const pieceL = Math.max(10, Math.round(maxL * sideFactor));
+        const neededAreaMm2 = totalFootprintMm2 * factor;
+        const pieceW = Math.max(10, Math.round(maxW * sideFactor), Math.ceil(neededAreaMm2 / pieceL));
+        const pieceH = Math.max(10, Math.round(maxH * (1 + packPct / 300)));
 
         document.getElementById('kpiPieceDims').textContent = `${pieceL} × ${pieceW} × ${pieceH} мм`;
-        document.getElementById('kpiPieceSub').textContent = `упаковка +${packPct}% (Д×Ш×В)`;
+        document.getElementById('kpiPieceSub').textContent = `в 1 слой (части не штабелируются)`;
         document.getElementById('kpiPieceVol').textContent = `${grossVolM3.toFixed(4)} м³`;
         document.getElementById('kpiNetVol').textContent = `чистый: ${netVolM3.toFixed(4)} м³`;
         document.getElementById('kpiPieceWeight').textContent = `${totalKg.toFixed(2)} кг`;
