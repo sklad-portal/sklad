@@ -37,10 +37,25 @@
         .tab { flex: 1; padding: 7px 6px; border: 1px solid var(--border); background: #fff; border-radius: 8px; font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; text-align: center; white-space: nowrap; }
         .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
         .search-inp { flex: 1; min-width: 180px; padding: 7px 10px; font-size: 13px; }
+        
         .task-item {
             background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px;
-            display: flex; align-items: flex-start; gap: 10px; transition: 0.15s;
+            display: flex; align-items: flex-start; gap: 8px; transition: transform 0.12s, box-shadow 0.12s, opacity 0.15s;
+            position: relative;
         }
+        .task-item.draggable { cursor: grab; }
+        .task-item.draggable:active { cursor: grabbing; }
+        .task-item.dragging { opacity: 0.45; background: #eff6ff; border: 1px dashed var(--primary); }
+        .task-item.drag-over-top { border-top: 3px solid var(--primary); }
+        .task-item.drag-over-bottom { border-bottom: 3px solid var(--primary); }
+
+        .drag-handle {
+            color: #94a3b8; font-size: 16px; line-height: 1; padding: 3px 2px; cursor: grab;
+            user-select: none; touch-action: none; flex-shrink: 0; margin-top: 1px;
+        }
+        .drag-handle:hover { color: var(--primary); }
+        .task-item.no-drag .drag-handle { opacity: 0.25; cursor: default; pointer-events: none; }
+
         .task-item.urgent { border-left: 4px solid var(--danger); }
         .task-item.high { border-left: 4px solid var(--warn); }
         .task-item.done { opacity: 0.58; background: #f8fafc; border-left-color: #cbd5e1; }
@@ -113,6 +128,7 @@
     const PROJECTS_KEY = 'wh_portal_projects_v1';
     let currentFilter = 'active';
     let editingId = null;
+    let draggedId = null;
 
     function getTasks() {
         try { return JSON.parse(localStorage.getItem(NOTEBOOK_KEY) || '[]'); } catch (e) { return []; }
@@ -173,6 +189,7 @@
         });
         saveTasks(list);
     }
+
     function startEdit(id) {
         editingId = id;
         renderTasks();
@@ -202,6 +219,106 @@
         const list = getTasks().filter(t => t.id !== id);
         saveTasks(list);
     }
+    function reorderTasks(fromId, toId, insertAfter = false) {
+        if (!fromId || !toId || fromId === toId) return;
+        const list = getTasks();
+        const fromIdx = list.findIndex(t => t.id === fromId);
+        if (fromIdx === -1) return;
+
+        const [movedItem] = list.splice(fromIdx, 1);
+        let toIdx = list.findIndex(t => t.id === toId);
+        if (toIdx === -1) return;
+
+        if (insertAfter) toIdx += 1;
+        list.splice(toIdx, 0, movedItem);
+        saveTasks(list);
+    }
+
+    function clearDragIndicators() {
+        document.querySelectorAll('.task-item').forEach(el => {
+            el.classList.remove('drag-over-top', 'drag-over-bottom', 'dragging');
+        });
+    }
+
+    function onDragStart(e, id) {
+        if (editingId) { e.preventDefault(); return; }
+        draggedId = id;
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', id);
+        setTimeout(() => {
+            const el = document.querySelector(`.task-item[data-id="${CSS.escape(id)}"]`);
+            if (el) el.classList.add('dragging');
+        }, 0);
+    }
+
+    function onDragOver(e, targetId) {
+        e.preventDefault();
+        if (!draggedId || draggedId === targetId) return;
+        const el = e.currentTarget;
+        const rect = el.getBoundingClientRect();
+        const isAfter = (e.clientY - rect.top) > (rect.height / 2);
+
+        clearDragIndicators();
+        const draggedEl = document.querySelector(`.task-item[data-id="${CSS.escape(draggedId)}"]`);
+        if (draggedEl) draggedEl.classList.add('dragging');
+        el.classList.add(isAfter ? 'drag-over-bottom' : 'drag-over-top');
+    }
+
+    function onDrop(e, targetId) {
+        e.preventDefault();
+        if (!draggedId || draggedId === targetId) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const isAfter = (e.clientY - rect.top) > (rect.height / 2);
+        const fromId = draggedId;
+        draggedId = null;
+        clearDragIndicators();
+        reorderTasks(fromId, targetId, isAfter);
+    }
+
+    function onDragEnd() {
+        draggedId = null;
+        clearDragIndicators();
+    }
+
+    function initTouchDrag(handle, id) {
+        handle.addEventListener('touchstart', (e) => {
+            if (editingId) return;
+            draggedId = id;
+            const item = handle.closest('.task-item');
+            if (item) item.classList.add('dragging');
+        }, { passive: true });
+
+        handle.addEventListener('touchmove', (e) => {
+            if (!draggedId) return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            const target = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('.task-item');
+            clearDragIndicators();
+            const draggedEl = document.querySelector(`.task-item[data-id="${CSS.escape(draggedId)}"]`);
+            if (draggedEl) draggedEl.classList.add('dragging');
+
+            if (target && target.dataset.id && target.dataset.id !== draggedId) {
+                const rect = target.getBoundingClientRect();
+                const isAfter = (touch.clientY - rect.top) > (rect.height / 2);
+                target.classList.add(isAfter ? 'drag-over-bottom' : 'drag-over-top');
+            }
+        }, { passive: false });
+
+        handle.addEventListener('touchend', (e) => {
+            if (!draggedId) return;
+            const touch = e.changedTouches[0];
+            const target = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('.task-item');
+            const fromId = draggedId;
+            draggedId = null;
+            clearDragIndicators();
+
+            if (target && target.dataset.id && target.dataset.id !== fromId) {
+                const rect = target.getBoundingClientRect();
+                const isAfter = (touch.clientY - rect.top) > (rect.height / 2);
+                reorderTasks(fromId, target.dataset.id, isAfter);
+            }
+        });
+    }
 
     function renderPriorityBadge(t) {
         const id = escapeHtml(t.id);
@@ -218,6 +335,7 @@
         const all = getTasks();
         const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
         const tags = getAvailableTags();
+        const canDrag = !q && !editingId;
 
         document.getElementById('cntActive').textContent = all.filter(t => !t.done).length;
         document.getElementById('cntDone').textContent = all.filter(t => t.done).length;
@@ -246,7 +364,7 @@
                 ).join('');
 
                 return `
-                    <div class="task-item ${t.prio}">
+                    <div class="task-item ${t.prio} no-drag" data-id="${safeId}">
                         <div class="edit-form">
                             <input type="text" id="editTitle_${safeId}" value="${escapeHtml(t.title)}" placeholder="Заголовок задачи..." onkeydown="if(event.key==='Enter' && !event.isComposing) saveEdit('${safeId}')">
                             <textarea id="editDetails_${safeId}" placeholder="Детали, размеры, контакты...">${escapeHtml(t.details || '')}</textarea>
@@ -266,8 +384,13 @@
                     </div>`;
             }
 
+            const dragAttrs = canDrag
+                ? `draggable="true" ondragstart="onDragStart(event, '${safeId}')" ondragover="onDragOver(event, '${safeId}')" ondrop="onDrop(event, '${safeId}')" ondragend="onDragEnd()"`
+                : '';
+
             return `
-                <div class="task-item ${t.done ? 'done' : t.prio}">
+                <div class="task-item ${t.done ? 'done' : t.prio} ${canDrag ? 'draggable' : 'no-drag'}" data-id="${safeId}" ${dragAttrs}>
+                    <span class="drag-handle" title="Потяните, чтобы изменить порядок">⋮⋮</span>
                     <input type="checkbox" class="chk" ${t.done ? 'checked' : ''} onchange="toggleTask('${safeId}')">
                     <div class="t-body">
                         <div class="t-meta">
@@ -284,6 +407,15 @@
                     </div>
                 </div>`;
         }).join('');
+
+        if (canDrag) {
+            box.querySelectorAll('.task-item').forEach(item => {
+                const handle = item.querySelector('.drag-handle');
+                if (handle && item.dataset.id) {
+                    initTouchDrag(handle, item.dataset.id);
+                }
+            });
+        }
     }
 
     function escapeHtml(str) {
