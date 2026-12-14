@@ -157,7 +157,8 @@
             showLockScreen('');
             return;
         }
-        showLockScreen('⏳ Проверка доступа к облаку...');
+        unlockPortal();
+        showCloudStatus('🔄 Проверка доступа...', '#eff6ff');
         try {
             const url = `${CLOUD_URL}?t=${Date.now()}&pass=${encodeURIComponent(CLOUD_PASS)}`;
             const resp = await fetch(url);
