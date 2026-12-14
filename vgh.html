@@ -513,7 +513,7 @@
         const ox = 40, oy = 36;
         const svgH = oy + drawH + 54;
 
-        let out = `<svg xmlns="http://w3.org" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">`;
+        let out = `<svg xmlns="http://w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">`;
         out += `<text x="${ox}" y="20" fill="#0f172a" font-size="12.5" font-weight="800">Схема загрузки кузова (вид сверху): ${escXml(truck.name)} — ${truck.l}×${truck.w}×${truck.h} мм</text>`;
         out += `<rect x="${ox}" y="${oy}" width="${drawW}" height="${drawH}" rx="4" fill="#ffffff" stroke="#334155" stroke-width="2.2"/>`;
         out += `<rect x="${ox + drawW}" y="${oy + 12}" width="26" height="${Math.max(20, drawH - 24)}" rx="4" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/>`;
@@ -699,7 +699,7 @@
 
     function renderCode128SVG(text) {
         const str = String(text || '');
-        const codes =; // Start B
+        const codes = new Array(104); // Start B
         let checksum = 104;
         for (let i = 0; i < str.length; i++) {
             let v = str.charCodeAt(i) - 32;
@@ -723,7 +723,7 @@
             }
         });
         const totalW = x + 10;
-        return `<svg xmlns="http://w3.org" viewBox="0 0 ${totalW} 60" style="width:100%;max-width:340px;height:62px;">${bars}</svg>`;
+        return `<svg xmlns="http://w3.org/2000/svg" viewBox="0 0 ${totalW} 60" style="width:100%;max-width:340px;height:62px;">${bars}</svg>`;
     }
 
     function printLabelsA4() {
