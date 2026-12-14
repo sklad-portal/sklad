@@ -5,7 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#2563eb">
     <title>SCORM → Лонгрид Конвертер</title>
-    <script src="https://cloudflare.com"></script>
+        <script>
+        (function(){
+            var s = document.createElement('script');
+            s.src = 'https://' + 'cdnjs.' + 'cloudflare.com' + '/ajax/libs/jszip/3.10.1/jszip.min.js';
+            document.head.appendChild(s);
+        })();
+    </script>
+    <script src="cloud-sync.js"></script>
     <style>
         :root {
             --bg: #f1f5f9;
@@ -35,7 +42,6 @@
 
         .wrap { max-width: 860px; margin: 16px auto; padding: 0 12px; display: flex; flex-direction: column; gap: 14px; }
         .card { background: var(--card); border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(15,23,42,0.04); }
-
         .dropzone {
             border: 2px dashed #93c5fd; background: #eff6ff; border-radius: 12px; padding: 28px 16px;
             text-align: center; cursor: pointer; transition: 0.15s; display: flex; flex-direction: column; align-items: center; gap: 8px;
@@ -70,7 +76,6 @@
         .btn-success:hover { filter: brightness(0.95); }
         .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
         .btn-outline:hover { background: #f8fafc; }
-
         .sec-list { display: flex; flex-direction: column; gap: 12px; }
         .sec-card {
             background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px;
@@ -168,7 +173,7 @@
     </div>
 </div>
 <script>
-    let sections = [];
+    let sections = new Array();
     let draggedIndex = null;
 
     const dropzone = document.getElementById('dropzone');
@@ -180,19 +185,19 @@
     dropzone.addEventListener('drop', (e) => {
         e.preventDefault();
         dropzone.classList.remove('dragover');
-        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-            processZipFile(e.dataTransfer.files[0]);
+        if (e.dataTransfer.files && e.dataTransfer.files.item(0)) {
+            processZipFile(e.dataTransfer.files.item(0));
         }
     });
 
     function handleFileSelect(e) {
-        if (e.target.files && e.target.files[0]) {
-            processZipFile(e.target.files[0]);
+        if (e.target.files && e.target.files.item(0)) {
+            processZipFile(e.target.files.item(0));
         }
     }
 
     function resetAll() {
-        sections = [];
+        sections = new Array();
         document.getElementById('zipInput').value = '';
         document.getElementById('editorArea').classList.add('hidden');
         document.getElementById('uploadCard').classList.remove('hidden');
@@ -210,21 +215,21 @@
 
         try {
             const zip = await JSZip.loadAsync(file);
-            sections = [];
+            sections = new Array();
 
             let courseTitle = file.name.replace(/\.zip$/i, '').replace(/[_-]+/g, ' ');
-            const manifestFile = zip.file(/imsmanifest\.xml$/i)[0];
+            const manifestFile = zip.file(/imsmanifest\.xml$/i).at(0);
             if (manifestFile) {
                 const xmlText = await manifestFile.async('string');
                 const titleMatch = xmlText.match(/<title>([^<]+)<\/title>/i);
-                if (titleMatch && titleMatch[1].trim()) {
-                    courseTitle = decodeXmlEntities(titleMatch[1].trim());
+                if (titleMatch && titleMatch.at(1).trim()) {
+                    courseTitle = decodeXmlEntities(titleMatch.at(1).trim());
                 }
             }
             document.getElementById('docTitle').value = courseTitle;
 
-            const htmlFiles = [];
-            const jsDataFiles = [];
+            const htmlFiles = new Array();
+            const jsDataFiles = new Array();
             const imageMap = {};
             const audioMap = {};
 
@@ -258,10 +263,9 @@
                     jsDataFiles.push(path);
                 }
             }
-
             if (htmlFiles.length > 0) {
                 for (let i = 0; i < htmlFiles.length; i++) {
-                    const path = htmlFiles[i];
+                    const path = htmlFiles.at(i);
                     const content = await zip.file(path).async('string');
                     const parsed = parseHtmlSlide(content, imageMap, audioMap, i + 1);
                     if (parsed) sections.push(parsed);
@@ -270,7 +274,7 @@
 
             if (sections.length === 0 && jsDataFiles.length > 0) {
                 for (let i = 0; i < jsDataFiles.length; i++) {
-                    const path = jsDataFiles[i];
+                    const path = jsDataFiles.at(i);
                     const content = await zip.file(path).async('string');
                     const parsed = parseJsSlide(content, imageMap, audioMap, i + 1);
                     if (parsed) sections.push(parsed);
@@ -278,10 +282,10 @@
             }
 
             if (sections.length === 0) {
-                const uniqueImgs = [...new Set(Object.values(imageMap))];
-                const allAudios = [...new Set(Object.values(audioMap))];
+                const uniqueImgs = Array.from(new Set(Object.values(imageMap)));
+                const allAudios = Array.from(new Set(Object.values(audioMap)));
 
-                const idxFile = zip.file(/index\.html$/i)[0];
+                const idxFile = zip.file(/index\.html$/i).at(0);
                 let fallbackText = '';
                 if (idxFile) {
                     const idxHtml = await idxFile.async('string');
@@ -294,7 +298,7 @@
                     text: fallbackText || 'Контент извлечен из архива. Отредактируйте текст и распределите изображения по блокам.',
                     type: 'normal',
                     images: uniqueImgs,
-                    audio: allAudios[0] || null
+                    audio: allAudios.at(0) || null
                 });
             }
 
@@ -315,7 +319,7 @@
         const doc = parser.parseFromString(htmlStr, 'text/html');
         doc.querySelectorAll('script, style, noscript').forEach(el => el.remove());
 
-        const blocks = [];
+        const blocks = new Array();
         doc.querySelectorAll('h1, h2, h3, h4, p, li, div, span, td').forEach(el => {
             if (el.children.length === 0) {
                 const txt = el.textContent.replace(/\s+/g, ' ').trim();
@@ -325,16 +329,16 @@
             }
         });
 
-        const slideImages = [];
+        const slideImages = new Array();
         doc.querySelectorAll('img').forEach(img => {
             const src = img.getAttribute('src') || '';
-            const fileName = src.split('/').pop().split('?')[0];
+            const fileName = src.split('/').pop().split('?').at(0);
             if (imageMap[fileName] && !slideImages.includes(imageMap[fileName])) {
                 slideImages.push(imageMap[fileName]);
             }
         });
 
-        const bgMatches = htmlStr.match(/url\(['"]?([^'")\s]+\.(?:png|jpg|jpeg|gif|webp))['"]?\)/gi) || [];
+        const bgMatches = htmlStr.match(/url\(['"]?([^'")\s]+\.(?:png|jpg|jpeg|gif|webp))['"]?\)/gi) || new Array();
         bgMatches.forEach(m => {
             const fName = m.replace(/url\(['"]?|['"]?\)/gi, '').split('/').pop();
             if (imageMap[fName] && !slideImages.includes(imageMap[fName])) {
@@ -345,14 +349,14 @@
         let slideAudio = null;
         const audioMatch = htmlStr.match(/['"]([^'"]+\.(?:mp3|wav|ogg|m4a))['"]/i);
         if (audioMatch) {
-            const aName = audioMatch[1].split('/').pop();
+            const aName = audioMatch.at(1).split('/').pop();
             if (audioMap[aName]) slideAudio = audioMap[aName];
         }
 
         if (blocks.length === 0 && slideImages.length === 0 && !slideAudio) return null;
 
-        const title = blocks.length > 0 ? blocks[0].slice(0, 120) : `Раздел ${index}`;
-        const bodyText = blocks.length > 1 ? blocks.slice(1).join('\n') : (blocks[0] || '');
+        const title = blocks.length > 0 ? blocks.at(0).slice(0, 120) : `Раздел ${index}`;
+        const bodyText = blocks.length > 1 ? blocks.slice(1).join('\n') : (blocks.at(0) || '');
         const isWarn = /важно|внимание|запрещено|неисправност|останавливаем/i.test(title + ' ' + bodyText);
         const isStep = /^\d+[.)]|шаг\s*\d+|алгоритм/i.test(title + ' ' + bodyText);
 
@@ -365,9 +369,10 @@
             audio: slideAudio
         };
     }
+
     function parseJsSlide(jsStr, imageMap, audioMap, index) {
-        const strMatches = jsStr.match(/"([^"\\]*(?:\\.[^"\\]*)*)"|'([^'\\]*(?:\\.[^'\\]*)*)'/g) || [];
-        const texts = [];
+        const strMatches = jsStr.match(/"([^"\\]*(?:\\.[^"\\]*)*)"|'([^'\\]*(?:\\.[^'\\]*)*)'/g) || new Array();
+        const texts = new Array();
 
         strMatches.forEach(raw => {
             let clean = raw.slice(1, -1)
@@ -383,8 +388,8 @@
             }
         });
 
-        const slideImages = [];
-        const imgMatches = jsStr.match(/['"]([^'"]+\.(?:png|jpg|jpeg|gif|webp))['"]/gi) || [];
+        const slideImages = new Array();
+        const imgMatches = jsStr.match(/['"]([^'"]+\.(?:png|jpg|jpeg|gif|webp))['"]/gi) || new Array();
         imgMatches.forEach(m => {
             const fName = m.slice(1, -1).split('/').pop();
             if (imageMap[fName] && !slideImages.includes(imageMap[fName])) {
@@ -395,14 +400,14 @@
         let slideAudio = null;
         const audioMatch = jsStr.match(/['"]([^'"]+\.(?:mp3|wav|ogg|m4a))['"]/i);
         if (audioMatch) {
-            const aName = audioMatch[1].split('/').pop();
+            const aName = audioMatch.at(1).split('/').pop();
             if (audioMap[aName]) slideAudio = audioMap[aName];
         }
 
         if (texts.length === 0 && slideImages.length === 0 && !slideAudio) return null;
 
-        const title = texts.length > 0 ? texts[0].slice(0, 120) : `Слайд ${index}`;
-        const bodyText = texts.length > 1 ? texts.slice(1).join('\n') : (texts[0] || '');
+        const title = texts.length > 0 ? texts.at(0).slice(0, 120) : `Слайд ${index}`;
+        const bodyText = texts.length > 1 ? texts.slice(1).join('\n') : (texts.at(0) || '');
         const isWarn = /важно|внимание|запрещено|неисправност|останавливаем/i.test(title + ' ' + bodyText);
         const isStep = /^\d+[.)]|шаг\s*\d+|алгоритм/i.test(title + ' ' + bodyText);
 
@@ -469,10 +474,9 @@
             </div>
         `).join('');
     }
-
     function updateSecField(idx, field, val) {
-        if (!sections[idx]) return;
-        sections[idx][field] = val;
+        if (!sections.at(idx)) return;
+        sections.at(idx)[field] = val;
         if (field === 'type') renderSections();
     }
 
@@ -482,7 +486,7 @@
             title: 'Новый раздел',
             text: '',
             type: 'normal',
-            images: [],
+            images: new Array(),
             audio: null
         });
         renderSections();
@@ -496,22 +500,22 @@
 
     function mergeWithPrev(idx) {
         if (idx <= 0) return;
-        const prev = sections[idx - 1];
-        const curr = sections[idx];
+        const prev = sections.at(idx - 1);
+        const curr = sections.at(idx);
         prev.text = [prev.text, curr.title, curr.text].filter(Boolean).join('\n\n');
-        prev.images = [...(prev.images || []), ...(curr.images || [])];
+        prev.images = [...(prev.images || new Array()), ...(curr.images || new Array())];
         if (!prev.audio && curr.audio) prev.audio = curr.audio;
         sections.splice(idx, 1);
         renderSections();
     }
 
     function removeImage(secIdx, imgIdx) {
-        sections[secIdx].images.splice(imgIdx, 1);
+        sections.at(secIdx).images.splice(imgIdx, 1);
         renderSections();
     }
 
     function removeAudio(secIdx) {
-        sections[secIdx].audio = null;
+        sections.at(secIdx).audio = null;
         renderSections();
     }
 
@@ -535,7 +539,8 @@
         if (draggedIndex === null || draggedIndex === targetIdx) return;
         const rect = e.currentTarget.getBoundingClientRect();
         const isAfter = (e.clientY - rect.top) > (rect.height / 2);
-        const [moved] = sections.splice(draggedIndex, 1);
+        const movedArr = sections.splice(draggedIndex, 1);
+        const moved = movedArr.at(0);
         let newIdx = sections.findIndex((_, i) => i === (draggedIndex < targetIdx ? targetIdx - 1 : targetIdx));
         if (newIdx === -1) newIdx = sections.length;
         else if (isAfter) newIdx += 1;
@@ -548,6 +553,7 @@
         draggedIndex = null;
         document.querySelectorAll('.sec-card').forEach(el => el.classList.remove('dragging', 'drag-over-top', 'drag-over-bottom'));
     }
+
     function buildLongreadHtml() {
         const title = escapeHtml(document.getElementById('docTitle').value.trim() || 'Инструкция');
         const subtitle = escapeHtml(document.getElementById('docSubtitle').value.trim());
