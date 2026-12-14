@@ -44,7 +44,6 @@
         .rail-btn:hover { background: #f8fafc; color: var(--text); }
         .rail-btn.active { background: var(--primary-soft); color: var(--primary); border-color: #bfdbfe; }
         .rail-ico { font-size: 20px; line-height: 1.1; }
-
         .main-area {
             flex: 1; overflow-y: auto; padding: 18px;
             background-image: radial-gradient(#cbd5e1 0.8px, transparent 0.8px);
@@ -115,7 +114,6 @@
             <span>Этикетки</span>
         </button>
     </nav>
-
     <main class="main-area">
         <div class="container" id="tabVgh">
             <div class="card">
@@ -135,7 +133,7 @@
                     </div>
                     <div class="inp">
                         <label>Запас на упаковку (%)</label>
-                        <input type="number" id="vghPackPct" value="5" min="0" max="50" oninput="recalcVgh()">
+                        <input type="number" id="vghPackPct" value="0" min="0" max="50" oninput="recalcVgh()">
                     </div>
                 </div>
 
@@ -162,7 +160,7 @@
                     <div class="kpi-box">
                         <div class="kpi-lbl">Габариты 1 Штуки (Д×Ш×В)</div>
                         <div class="kpi-val" id="kpiPieceDims" style="font-size:15px;">—</div>
-                        <div style="font-size:11px; color:var(--muted); margin-top:2px;" id="kpiPieceSub">с учётом укладки частей</div>
+                        <div style="font-size:11px; color:var(--muted); margin-top:2px;" id="kpiPieceSub">в 1 слой (части не штабелируются)</div>
                     </div>
                     <div class="kpi-box">
                         <div class="kpi-lbl">Объём 1 Штуки (брутто)</div>
@@ -184,13 +182,9 @@
 
             <div class="card">
                 <div class="card-title">
-                    <span>2. Подбор транспорта (ТС) и визуальная схема загрузки</span>
+                    <span>2. Подбор транспорта (ТС) и схема размещения частей 1 Штуки в кузове</span>
                 </div>
-                <div class="grid-3" style="margin-bottom:12px;">
-                    <div class="inp">
-                        <label>Количество Штук к отгрузке</label>
-                        <input type="number" id="shipQty" value="20" min="1" oninput="recalcVgh()">
-                    </div>
+                <div class="grid-2" style="margin-bottom:12px;">
                     <div class="inp">
                         <label>Тип транспортного средства (ТС)</label>
                         <select id="truckSelect" onchange="recalcVgh()">
@@ -204,11 +198,9 @@
                         </select>
                     </div>
                     <div class="inp">
-                        <label>Штабелирование штук в кузове</label>
+                        <label>Правило размещения частей</label>
                         <select id="stackMode" onchange="recalcVgh()">
-                            <option value="auto" selected>По высоте кузова (многоярусно)</option>
-                            <option value="1">В 1 ярус (не штабелировать)</option>
-                            <option value="2">Максимум в 2 яруса</option>
+                            <option value="1" selected>В 1 ярус по полу (части друг на друга не ставятся)</option>
                         </select>
                     </div>
                 </div>
@@ -304,6 +296,7 @@
         </div>
     </main>
 </div>
+
 <script>
     const TRUCKS = [
         { id: 'gazel3', name: 'Газель 3м (тент/фургон)', l: 3000, w: 2000, h: 1800, maxKg: 1500 },
@@ -315,8 +308,8 @@
     ];
 
     let vghParts = [
-        { name: 'Часть 1 (Корпус / Стойка)', l: 1200, w: 400, h: 150, kg: 14.5, qty: 2 },
-        { name: 'Часть 2 (Полка / Комплектующие)', l: 1000, w: 400, h: 80, kg: 6.2, qty: 4 }
+        { name: 'Часть 1 (Корпус / Стойка)', l: 2400, w: 800, h: 150, kg: 14.5, qty: 1 },
+        { name: 'Часть 2 (Полка / Комплектующие)', l: 1000, w: 400, h: 80, kg: 6.2, qty: 1 }
     ];
 
     let lastPieceSummary = null;
@@ -356,7 +349,7 @@
 
     function addVghPart() {
         if (vghParts.length >= 10) return alert('Максимум 10 частей в одном комплекте (Штуке).');
-        vghParts.push({ name: `Часть ${vghParts.length + 1}`, l: 500, w: 300, h: 200, kg: 3.0, qty: 1 });
+        vghParts.push({ name: `Часть ${vghParts.length + 1}`, l: 800, w: 400, h: 120, kg: 4.0, qty: 1 });
         renderVghPartsTable();
         recalcVgh();
     }
@@ -386,14 +379,10 @@
             if (o.pl <= truck.l && o.pw <= truck.w && piece.h <= truck.h) {
                 const nx = Math.floor(truck.l / o.pl);
                 const ny = Math.floor(truck.w / o.pw);
-                let nz = Math.floor(truck.h / piece.h);
-                if (stackMode === '1') nz = Math.min(1, nz);
-                else if (stackMode === '2') nz = Math.min(2, nz);
-
+                const nz = stackMode === '1' ? 1 : Math.floor(truck.h / piece.h);
                 const maxByVol = nx * ny * nz;
                 const maxByWeight = piece.kg > 0 ? Math.floor(truck.maxKg / piece.kg) : maxByVol;
                 const fit = Math.min(maxByVol, maxByWeight);
-
                 if (fit > best.total) {
                     best = { total: fit, nx, ny, nz, pl: o.pl, pw: o.pw, ph: piece.h };
                 }
@@ -402,6 +391,31 @@
         return best;
     }
 
+    function packRectsInArea(items, maxLimitW) {
+        const sorted = [...items].sort((a, b) => Math.max(b.l, b.w) - Math.max(a.l, a.w));
+        let curX = 0, curY = 0, rowH = 0;
+        let usedL = 0, usedW = 0;
+        const placed = new Array();
+
+        sorted.forEach(item => {
+            let rl = item.l, rw = item.w;
+            if (maxLimitW && rl > maxLimitW && rw <= maxLimitW) {
+                const tmp = rl; rl = rw; rw = tmp;
+            }
+            if (maxLimitW && curX > 0 && (curX + rl > maxLimitW)) {
+                curX = 0;
+                curY += rowH;
+                rowH = 0;
+            }
+            placed.push({ ...item, x: curX, y: curY, pl: rl, pw: rw });
+            curX += rl;
+            if (rw > rowH) rowH = rw;
+            if (curX > usedL) usedL = curX;
+            if (curY + rowH > usedW) usedW = curY + rowH;
+        });
+
+        return { usedL, usedW, placed };
+    }
     function recalcVgh(skipTableRebuild) {
         if (!skipTableRebuild) renderVghPartsTable();
 
@@ -410,49 +424,61 @@
 
         let netVolM3 = 0;
         let totalKg = 0;
-        let totalSubParts = 0;
-        let totalFootprintMm2 = 0;
-        let maxL = 0, maxW = 0, maxH = 0;
+        let maxH = 0;
+        const flatParts = new Array();
 
-        vghParts.forEach(p => {
+        vghParts.forEach((p, idx) => {
             const q = Math.max(1, Math.round(p.qty || 1));
             const l = Math.max(1, p.l || 1);
             const w = Math.max(1, p.w || 1);
             const h = Math.max(1, p.h || 1);
             const kg = Math.max(0, p.kg || 0);
 
-            const baseLong = Math.max(l, w);
-            const baseShort = Math.min(l, w);
-            if (baseLong > maxL) maxL = baseLong;
-            if (baseShort > maxW) maxW = baseShort;
             if (h > maxH) maxH = h;
-
-            totalFootprintMm2 += (l * w) * q;
             netVolM3 += ((l * w * h) / 1e9) * q;
             totalKg += kg * q;
-            totalSubParts += q;
+
+            for (let k = 0; k < q; k++) {
+                flatParts.push({
+                    partNum: idx + 1,
+                    copyNum: k + 1,
+                    totalCopies: q,
+                    name: p.name,
+                    l, w, h, kg
+                });
+            }
         });
 
-        const grossVolM3 = netVolM3 * factor;
+        const maxSingleSide = flatParts.reduce((m, it) => Math.max(m, it.l, it.w), 100);
+        const candidateLimits = [maxSingleSide, Math.round(maxSingleSide * 1.5), maxSingleSide * 2, 999999];
+        let bestPack = null;
+
+        candidateLimits.forEach(lim => {
+            const res = packRectsInArea(flatParts, lim);
+            const area = res.usedL * res.usedW;
+            if (!bestPack || area < bestPack.area) {
+                bestPack = { ...res, area };
+            }
+        });
+
         const sideFactor = 1 + packPct / 200;
-        const pieceL = Math.max(10, Math.round(maxL * sideFactor));
-        const neededAreaMm2 = totalFootprintMm2 * factor;
-        const pieceW = Math.max(10, Math.round(maxW * sideFactor), Math.ceil(neededAreaMm2 / pieceL));
+        const pieceL = Math.max(10, Math.round(Math.max(bestPack.usedL, bestPack.usedW) * sideFactor));
+        const pieceW = Math.max(10, Math.round(Math.min(bestPack.usedL, bestPack.usedW) * sideFactor));
         const pieceH = Math.max(10, Math.round(maxH * (1 + packPct / 300)));
+        const grossVolM3 = netVolM3 * factor;
 
         document.getElementById('kpiPieceDims').textContent = `${pieceL} × ${pieceW} × ${pieceH} мм`;
         document.getElementById('kpiPieceSub').textContent = `в 1 слой (части не штабелируются)`;
         document.getElementById('kpiPieceVol').textContent = `${grossVolM3.toFixed(4)} м³`;
         document.getElementById('kpiNetVol').textContent = `чистый: ${netVolM3.toFixed(4)} м³`;
         document.getElementById('kpiPieceWeight').textContent = `${totalKg.toFixed(2)} кг`;
-        document.getElementById('kpiPartsTotal').textContent = `частей в 1 шт.: ${totalSubParts} ед.`;
+        document.getElementById('kpiPartsTotal').textContent = `частей в 1 шт.: ${flatParts.length} ед.`;
 
         const eurMock = { l: 1200, w: 800, h: 1650, maxKg: 1000 };
         const eurFit = calcTruckFit(eurMock, { l: pieceL, w: pieceW, h: pieceH, kg: totalKg }, 'auto');
         document.getElementById('kpiPalletCap').textContent = `${eurFit.total} шт.`;
         document.getElementById('kpiPalletWeight').textContent = `вес брутто: ${(eurFit.total * totalKg + 22).toFixed(1)} кг`;
 
-        const shipQty = Math.max(1, parseInt(document.getElementById('shipQty').value, 10) || 1);
         const selTruckId = document.getElementById('truckSelect').value;
         const stackMode = document.getElementById('stackMode').value;
         const pieceObj = { l: pieceL, w: pieceW, h: pieceH, kg: totalKg };
@@ -461,29 +487,21 @@
         let bestFit = calcTruckFit(chosenTruck, pieceObj, stackMode);
 
         if (selTruckId === 'auto') {
-            let foundSingle = false;
             for (const tr of TRUCKS) {
                 const fit = calcTruckFit(tr, pieceObj, stackMode);
-                if (fit.total >= shipQty) {
+                const partsFit = packPartsInTruck(tr, flatParts);
+                if (fit.total >= 1 && partsFit.allFit) {
                     chosenTruck = tr;
                     bestFit = fit;
-                    foundSingle = true;
                     break;
                 }
-            }
-            if (!foundSingle) {
-                chosenTruck = TRUCKS.at(TRUCKS.length - 1);
-                bestFit = calcTruckFit(chosenTruck, pieceObj, stackMode);
             }
         } else {
             chosenTruck = TRUCKS.find(t => t.id === selTruckId) || TRUCKS.at(0);
             bestFit = calcTruckFit(chosenTruck, pieceObj, stackMode);
         }
 
-        const trucksNeeded = bestFit.total > 0 ? Math.ceil(shipQty / bestFit.total) : 0;
-        const loadedInFirst = Math.min(shipQty, bestFit.total);
-        const totalShipWeight = shipQty * totalKg;
-        const fillPct = bestFit.total > 0 ? Math.min(100, Math.round((loadedInFirst / bestFit.total) * 100)) : 0;
+        const truckLayout = packPartsInTruck(chosenTruck, flatParts);
 
         lastPieceSummary = {
             sku: document.getElementById('vghSku').value.trim(),
@@ -491,26 +509,57 @@
             l: pieceL, w: pieceW, h: pieceH,
             grossVol: grossVolM3, netVol: netVolM3, kg: totalKg,
             eurCap: eurFit.total,
-            shipQty, truck: chosenTruck, fit: bestFit, trucksNeeded, fillPct
+            shipQty: 1, truck: chosenTruck, fit: bestFit, trucksNeeded: 1, fillPct: 100
         };
 
         const recBox = document.getElementById('truckRecommendation');
-        if (bestFit.total === 0) {
-            recBox.innerHTML = `<span style="color:#dc2626;font-weight:800;">⚠️ Изделие (${pieceL}×${pieceW}×${pieceH} мм) превышает внутренние габариты кузова ${escXml(chosenTruck.name)}!</span>`;
-            document.getElementById('truckSchemeHost').innerHTML = '';
-            return;
+        if (!truckLayout.allFit || totalKg > chosenTruck.maxKg) {
+            recBox.innerHTML = `<span style="color:#dc2626;font-weight:800;">⚠️ Не все части Штуки (${flatParts.length} шт., ${totalKg.toFixed(1)} кг) помещаются в кузов ${escXml(chosenTruck.name)}! Выберите ТС большего размера.</span>`;
+        } else {
+            recBox.innerHTML = `
+                <span>🚚 <b>Подходящее ТС для 1 Штуки:</b> <strong style="color:#1d4ed8;">${escXml(chosenTruck.name)}</strong></span>
+                <span>• Размещено частей в кузове: <strong style="color:#16a34a;">${truckLayout.placed.length} из ${flatParts.length} шт.</strong> (в 1 ярус по полу)</span>
+                <span>• Общий вес Штуки: <b>${totalKg.toFixed(2)} кг</b> (грузоподъёмность ТС: ${chosenTruck.maxKg} кг)</span>
+            `;
         }
 
-        recBox.innerHTML = `
-            <span>🚚 <b>Рекомендуемое ТС:</b> <strong style="color:#1d4ed8;">${escXml(chosenTruck.name)}</strong></span>
-            <span>• Вмещает: <b>${bestFit.total} шт.</b> (${bestFit.nx}×${bestFit.ny} по полу, ${bestFit.nz} яр.)</span>
-            <span>• Потребуется машин: <strong style="color:#16a34a;">${trucksNeeded} шт.</strong> (загрузка 1-й машины: <b>${loadedInFirst} из ${shipQty} шт. / ${fillPct}%</b>, общий вес партии: <b>${totalShipWeight.toFixed(1)} кг</b>)</span>
-        `;
-
-        drawTruckLoadingSVG(chosenTruck, bestFit, loadedInFirst);
+        drawTruckPartsSVG(chosenTruck, truckLayout.placed);
     }
 
-    function drawTruckLoadingSVG(truck, fit, loadedCount) {
+    function packPartsInTruck(truck, flatParts) {
+        const sorted = [...flatParts].sort((a, b) => Math.max(b.l, b.w) - Math.max(a.l, a.w));
+        let curX = 0, curY = 0, rowH = 0;
+        let allFit = true;
+        const placed = new Array();
+
+        sorted.forEach(part => {
+            let pl = part.l, pw = part.w;
+            if (pw > truck.w && pl <= truck.w) {
+                const t = pl; pl = pw; pw = t;
+            }
+            if (curY + pw > truck.w && curX > 0) {
+                curY = 0;
+                curX += rowH;
+                rowH = 0;
+            }
+            const fits = (curX + pl <= truck.l) && (curY + pw <= truck.w) && (part.h <= truck.h);
+            if (!fits) allFit = false;
+            placed.push({ ...part, x: curX, y: curY, pl, pw, fits });
+            curY += pw;
+            if (pl > rowH) rowH = pl;
+        });
+
+        return { placed, allFit };
+    }
+    function drawTruckPartsSVG(truck, placedParts) {
+        const PART_COLORS = [
+            { bg: '#dbeafe', bd: '#2563eb', tx: '#1e3a8a' },
+            { bg: '#dcfce7', bd: '#16a34a', tx: '#14532d' },
+            { bg: '#fef3c7', bd: '#d97706', tx: '#78350f' },
+            { bg: '#f3e8ff', bd: '#7c3aed', tx: '#4c1d95' },
+            { bg: '#ffe4e6', bd: '#e11d48', tx: '#881337' }
+        ];
+
         const scale = 680 / truck.l;
         const svgW = 760;
         const drawW = Math.round(truck.l * scale);
@@ -519,39 +568,36 @@
         const svgH = oy + drawH + 54;
 
         let out = `<svg xmlns="http://w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">`;
-        out += `<text x="${ox}" y="20" fill="#0f172a" font-size="12.5" font-weight="800">Схема загрузки кузова (вид сверху): ${escXml(truck.name)} — ${truck.l}×${truck.w}×${truck.h} мм</text>`;
+        out += `<text x="${ox}" y="20" fill="#0f172a" font-size="12.5" font-weight="800">Расположение частей 1 Штуки в кузове: ${escXml(truck.name)} (${truck.l}×${truck.w}×${truck.h} мм)</text>`;
         out += `<rect x="${ox}" y="${oy}" width="${drawW}" height="${drawH}" rx="4" fill="#ffffff" stroke="#334155" stroke-width="2.2"/>`;
         out += `<rect x="${ox + drawW}" y="${oy + 12}" width="26" height="${Math.max(20, drawH - 24)}" rx="4" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/>`;
 
-        const cellW = fit.pl * scale;
-        const cellH = fit.pw * scale;
-        let placed = 0;
+        placedParts.forEach(p => {
+            const bx = ox + p.x * scale;
+            const by = oy + p.y * scale;
+            const bw = Math.max(8, p.pl * scale);
+            const bh = Math.max(8, p.pw * scale);
+            const col = p.fits ? PART_COLORS.at((p.partNum - 1) % PART_COLORS.length) : { bg: '#fee2e2', bd: '#dc2626', tx: '#991b1b' };
 
-        for (let ix = 0; ix < fit.nx; ix++) {
-            for (let iy = 0; iy < fit.ny; iy++) {
-                if (placed >= loadedCount) break;
-                const actualTiers = Math.min(fit.nz, loadedCount - placed);
-                if (actualTiers <= 0) break;
-
-                const bx = ox + ix * cellW;
-                const by = oy + iy * cellH;
-                const fill = actualTiers > 1 ? '#dbeafe' : '#eff6ff';
-                out += `<rect x="${bx + 1}" y="${by + 1}" width="${Math.max(4, cellW - 2)}" height="${Math.max(4, cellH - 2)}" rx="3" fill="${fill}" stroke="#2563eb" stroke-width="1.3"/>`;
-                if (cellW > 24 && cellH > 16) {
-                    out += `<text x="${bx + cellW / 2}" y="${by + cellH / 2 + 4}" text-anchor="middle" fill="#1e3a8a" font-size="10" font-weight="800">${actualTiers} яр.</text>`;
-                }
-                placed += actualTiers;
+            out += `<rect x="${bx + 1}" y="${by + 1}" width="${bw - 2}" height="${bh - 2}" rx="3" fill="${col.bg}" stroke="${col.bd}" stroke-width="1.6"/>`;
+            const shortTitle = p.name.replace(/^Часть\s*\d+\s*/i, '').replace(/[()]/g, '').trim() || `Часть ${p.partNum}`;
+            const label = `Ч.${p.partNum}: ${shortTitle} (${p.pl}×${p.pw})`;
+            if (bw > 32 && bh > 14) {
+                const maxChars = Math.max(6, Math.floor(bw / 6.2));
+                const cutLbl = label.length > maxChars ? label.slice(0, maxChars - 1) + '…' : label;
+                out += `<text x="${bx + bw / 2}" y="${by + bh / 2 + 4}" text-anchor="middle" fill="${col.tx}" font-size="10" font-weight="800">${escXml(cutLbl)}</text>`;
             }
-        }
+        });
 
-        out += `<text x="${ox + drawW / 2}" y="${oy + drawH + 20}" text-anchor="middle" fill="#475569" font-size="11.5" font-weight="700">Длина кузова: ${truck.l} мм • Размещено в машине: ${placed} шт. (${fit.pl}×${fit.pw}×${fit.ph} мм)</text>`;
+        out += `<text x="${ox + drawW / 2}" y="${oy + drawH + 20}" text-anchor="middle" fill="#475569" font-size="11.5" font-weight="700">Длина кузова: ${truck.l} мм • Ширина: ${truck.w} мм • Отображено частей: ${placedParts.length} шт.</text>`;
         out += '</svg>';
         document.getElementById('truckSchemeHost').innerHTML = out;
     }
+
     function copyVghSummary() {
         if (!lastPieceSummary) return;
         const s = lastPieceSummary;
-        const txt = `Артикул: ${s.sku} | ${s.name} | Габариты Штуки (Д×Ш×В): ${s.l}×${s.w}×${s.h} мм | Объём: ${s.grossVol.toFixed(4)} м³ | Вес: ${s.kg.toFixed(2)} кг | На EUR-паллете: ${s.eurCap} шт. | Партия ${s.shipQty} шт. -> ${s.truck.name} (${s.trucksNeeded} ТС)`;
+        const txt = `Артикул: ${s.sku} | ${s.name} | Габариты Штуки (Д×Ш×В): ${s.l}×${s.w}×${s.h} мм | Объём: ${s.grossVol.toFixed(4)} м³ | Вес: ${s.kg.toFixed(2)} кг | На EUR-паллете: ${s.eurCap} шт. | Рекомендуемое ТС: ${s.truck.name}`;
         navigator.clipboard.writeText(txt).then(() => alert('📋 Итоговые ВГХ штуки скопированы в буфер обмена!'));
     }
 
@@ -559,8 +605,8 @@
         if (!lastPieceSummary) return;
         const s = lastPieceSummary;
         const rows = [
-            ['Артикул', 'Наименование', 'Длина (мм)', 'Ширина (мм)', 'Высота (мм)', 'Объём брутто (м3)', 'Вес (кг)', 'Кол-во в штуке', 'Рекомендуемое ТС', 'Кол-во ТС'],
-            [s.sku, s.name + ' (ИТОГО ШТУКА)', s.l, s.w, s.h, s.grossVol.toFixed(4).replace('.', ','), s.kg.toFixed(2).replace('.', ','), 1, s.truck.name, s.trucksNeeded],
+            ['Артикул', 'Наименование', 'Длина (мм)', 'Ширина (мм)', 'Высота (мм)', 'Объём брутто (м3)', 'Вес (кг)', 'Кол-во в штуке', 'Рекомендуемое ТС'],
+            [s.sku, s.name + ' (ИТОГО ШТУКА)', s.l, s.w, s.h, s.grossVol.toFixed(4).replace('.', ','), s.kg.toFixed(2).replace('.', ','), 1, s.truck.name],
             new Array(),
             ['№ части', 'Наименование части', 'Длина (мм)', 'Ширина (мм)', 'Высота (мм)', 'Объём 1 ч. (м3)', 'Вес 1 ч. (кг)', 'Кол-во в 1 штуке', 'Общий вес в штуке (кг)']
         ];
@@ -601,8 +647,8 @@
             <h1>Паспорт ВГХ изделия и расчёт загрузки ТС</h1>
             <div class="sub">Артикул: <b>${escXml(s.sku)}</b> • Изделие: <b>${escXml(s.name)}</b> • Дата: ${new Date().toLocaleDateString('ru-RU')}</div>
             <table>
-                <thead><tr><th>Габариты 1 Штуки (Д×Ш×В)</th><th>Объём брутто</th><th>Вес 1 Штуки</th><th>На EUR-паллете</th><th>Партия к отгрузке</th><th>Требуется ТС</th></tr></thead>
-                <tbody><tr><td><b>${s.l}×${s.w}×${s.h} мм</b></td><td><b>${s.grossVol.toFixed(4)} м³</b></td><td><b>${s.kg.toFixed(2)} кг</b></td><td>${s.eurCap} шт.</td><td>${s.shipQty} шт. (${(s.shipQty * s.kg).toFixed(1)} кг)</td><td><b>${escXml(s.truck.name)} — ${s.trucksNeeded} шт.</b></td></tr></tbody>
+                <thead><tr><th>Габариты 1 Штуки (Д×Ш×В)</th><th>Объём брутто</th><th>Вес 1 Штуки</th><th>На EUR-паллете</th><th>Подходящее ТС</th></tr></thead>
+                <tbody><tr><td><b>${s.l}×${s.w}×${s.h} мм</b></td><td><b>${s.grossVol.toFixed(4)} м³</b></td><td><b>${s.kg.toFixed(2)} кг</b></td><td>${s.eurCap} шт.</td><td><b>${escXml(s.truck.name)}</b></td></tr></tbody>
             </table>
             <table>
                 <thead><tr><th>№</th><th>Состав изделия (часть)</th><th>Габариты части</th><th>Вес 1 ч.</th><th>Кол-во в шт.</th><th>Итого вес</th></tr></thead>
@@ -687,7 +733,6 @@
         strip.innerHTML = `<span><b>Примеры адресов и ШК:</b></span>${sample}${more}`;
     }
 
-    // Генератор штрихкода Code-128B в SVG (передаёт строку без потери ведущих нулей)
     const C128_PATTERNS = [
         "212222","222122","222221","121223","121322","131222","122213","122312","132212","221213",
         "221312","231212","112232","122132","122231","113222","123122","123221","223211","221132",
@@ -728,7 +773,8 @@
             }
         });
         const totalW = x + 10;
-        return `<svg xmlns="http://w3.org/2000/svg" viewBox="0 0 ${totalW} 60" style="width:100%;max-width:340px;height:62px;">${bars}</svg>`;
+        const ns = 'http://' + 'www.w3.org' + '/2000/svg';
+        return `<svg xmlns="${ns}" viewBox="0 0 ${totalW} 60" style="width:100%;max-width:340px;height:62px;">${bars}</svg>`;
     }
 
     function printLabelsA4() {
