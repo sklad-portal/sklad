@@ -136,7 +136,7 @@
             <div class="dropzone-icon">📦</div>
             <div class="dropzone-title">Нажмите или перетащите SCORM-архив (.zip)</div>
             <div class="dropzone-sub">Поддерживаются пакеты iSpring Suite, Articulate, SCORM 1.2 / 2004</div>
-            <input type="file" id="zipInput" accept=".zip" class="hidden" onchange="handleFileSelect(event)">
+            <input type="file" id="zipInput" accept=".zip,.pptx" class="hidden" onchange="handleFileSelect(event)">
         </div>
         <div class="status-msg" id="statusMsg">⏳ Распаковка архива и извлечение слайдов...</div>
     </div>
@@ -205,8 +205,9 @@
     }
 
     async function processZipFile(file) {
-        if (!file.name.toLowerCase().endsWith('.zip')) {
-            return alert('Пожалуйста, выберите ZIP-архив со SCORM-пакетом.');
+        const lowerName = file.name.toLowerCase();
+        if (!lowerName.endsWith('.zip') && !lowerName.endsWith('.pptx')) {
+            return alert('Пожалуйста, выберите SCORM-архив (.zip) или презентацию PowerPoint (.pptx).');
         }
 
         const status = document.getElementById('statusMsg');
@@ -215,6 +216,10 @@
 
         try {
             const zip = await JSZip.loadAsync(file);
+                if (lowerName.endsWith('.pptx')) {
+                await parsePptxArchive(zip, file.name);
+                return;
+            }
             sections = new Array();
 
             let courseTitle = file.name.replace(/\.zip$/i, '').replace(/[_-]+/g, ' ');
@@ -312,6 +317,91 @@
             status.style.display = 'none';
             alert('Ошибка при разборе архива: ' + err.message);
         }
+    }
+    async function parsePptxArchive(zip, fileName) {
+        const status = document.getElementById('statusMsg');
+        const courseTitle = fileName.replace(/\.pptx$/i, '').replace(/[_-]+/g, ' ');
+        document.getElementById('docTitle').value = courseTitle;
+
+        const mediaMap = {};
+        const allFiles = Object.keys(zip.files);
+
+        for (const p of allFiles) {
+            if (/^ppt\/media\/.+\.(png|jpg|jpeg|gif|webp|svg)$/i.test(p)) {
+                const ext = p.split('.').pop().toLowerCase();
+                const mime = ext === 'svg' ? 'image/svg+xml' : (ext === 'jpg' ? 'image/jpeg' : `image/${ext}`);
+                const b64 = await zip.file(p).async('base64');
+                mediaMap[p] = `data:${mime};base64,${b64}`;
+            }
+        }
+
+        const slidePaths = allFiles
+            .filter(p => /^ppt\/slides\/slide\d+\.xml$/i.test(p))
+            .sort(naturalSort);
+
+        const parser = new DOMParser();
+
+        for (let i = 0; i < slidePaths.length; i++) {
+            const slidePath = slidePaths.at(i);
+            const slideNum = slidePath.match(/slide(\d+)\.xml/i).at(1);
+            const xmlStr = await zip.file(slidePath).async('string');
+            const xmlDoc = parser.parseFromString(xmlStr, 'application/xml');
+
+            // Извлекаем абзацы текста со слайда
+            const paragraphs = new Array();
+            const pNodes = xmlDoc.getElementsByTagName('a:p');
+            for (let pIdx = 0; pIdx < pNodes.length; pIdx++) {
+                const tNodes = pNodes[pIdx].getElementsByTagName('a:t');
+                let line = '';
+                for (let tIdx = 0; tIdx < tNodes.length; tIdx++) {
+                    line += tNodes[tIdx].textContent || '';
+                }
+                line = line.replace(/\s+/g, ' ').trim();
+                if (line && !paragraphs.includes(line)) {
+                    paragraphs.push(line);
+                }
+            }
+
+            // Извлекаем картинки, привязанные именно к этому слайду через .rels
+            const slideImages = new Array();
+            const relsPath = `ppt/slides/_rels/slide${slideNum}.xml.rels`;
+            if (zip.file(relsPath)) {
+                const relsStr = await zip.file(relsPath).async('string');
+                const relsDoc = parser.parseFromString(relsStr, 'application/xml');
+                const rels = relsDoc.getElementsByTagName('Relationship');
+                for (let rIdx = 0; rIdx < rels.length; rIdx++) {
+                    const target = rels[rIdx].getAttribute('Target') || '';
+                    if (/media\//i.test(target)) {
+                        const cleanMediaPath = 'ppt/' + target.replace(/^\.\.\//, '');
+                        if (mediaMap[cleanMediaPath] && !slideImages.includes(mediaMap[cleanMediaPath])) {
+                            slideImages.push(mediaMap[cleanMediaPath]);
+                        }
+                    }
+                }
+            }
+
+            if (paragraphs.length === 0 && slideImages.length === 0) continue;
+
+            const title = paragraphs.length > 0 ? paragraphs.at(0).slice(0, 120) : `Слайд ${i + 1}`;
+            const bodyText = paragraphs.length > 1 ? paragraphs.slice(1).join('\n') : (paragraphs.at(0) || '');
+            const fullCheck = (title + ' ' + bodyText).toLowerCase();
+            const isWarn = /важно|внимание|запрещено|неисправност|останавливаем|обязательно/.test(fullCheck);
+            const isStep = /^\d+[.)]|шаг\s*\d+|алгоритм|меню блока/.test(fullCheck);
+
+            sections.push({
+                id: 'sec_' + Date.now() + '_' + (i + 1),
+                title,
+                text: bodyText,
+                type: isWarn ? 'warn' : (isStep ? 'step' : 'normal'),
+                images: slideImages,
+                audio: null
+            });
+        }
+
+        status.style.display = 'none';
+        document.getElementById('uploadCard').classList.add('hidden');
+        document.getElementById('editorArea').classList.remove('hidden');
+        renderSections();
     }
 
     function parseHtmlSlide(htmlStr, imageMap, audioMap, index) {
